@@ -1,20 +1,17 @@
-<p align="center">
-  <h1 align="center">agentrial</h1>
-  <p align="center">
-    <strong>The pytest for AI agents. Run your agent 100 times, get confidence intervals instead of anecdotes.</strong>
-  </p>
-  <p align="center">
-    <a href="https://pypi.org/project/agentrial/"><img alt="PyPI" src="https://img.shields.io/pypi/v/agentrial?color=blue"></a>
-    <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
-    <a href="https://www.python.org/downloads/"><img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11+-blue.svg"></a>
-    <a href="https://github.com/alepot55/agentrial/actions"><img alt="Tests" src="https://img.shields.io/badge/tests-450%20passed-brightgreen"></a>
-    <a href="https://marketplace.visualstudio.com/items?itemName=alepot55.agentrial-vscode"><img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-marketplace-blue"></a>
-  </p>
-</p>
+# agentrial
 
-Your agent passes Monday, fails Wednesday. Same prompt, same model. LLMs show up to [72% variance across runs](https://arxiv.org/abs/2407.02100) even at temperature=0.
+agentrial runs each test of an AI agent many times and reports the pass rate with its 95 percent confidence interval.
 
-**agentrial** runs your agent N times and gives you statistics, not luck.
+<p><picture>
+  <source media="(min-width: 1100px) and (prefers-color-scheme: dark)" srcset=".github/readme/cases-wide-dark.svg">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/cases-narrow-dark.svg">
+  <source media="(min-width: 1100px)" srcset=".github/readme/cases-wide-light.svg">
+  <img src=".github/readme/cases-narrow-light.svg" width="100%" alt="Seven tests of one agent, after 3 trials and after 20. After 3 trials six tests have passed every time, and their intervals run from 44 to 100 percent. After 20 trials the test 247 x 18 has passed 14 times, with an interval from 48 to 85 percent, two tests 19 times and four tests 20 times.">
+</picture></p>
+
+One [recorded run](examples/benchmark) of a small agent on Claude 3 Haiku. Green is the 95 percent interval of the true pass rate, the line is the rate so far. After 3 trials `247 x 18` has passed every time. After 20 it has failed six times: the model wrote 4,446 and the test expected 4446.
+
+## Try it without an API key
 
 ```bash
 pip install agentrial
@@ -22,341 +19,293 @@ agentrial init
 agentrial run
 ```
 
+`init` writes a small rule-based agent and four tests into the current folder, and `run` tries each test five times. It needs Python 3.11 or later. The last lines:
+
 ```
-╭──────────────────────────────────────────────────────────────────────────╮
-│ my-agent - FAILED                                                        │
-╰───────────────────────────────────────────────────────── Threshold: 85% ─╯
-┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━┓
-┃ Test Case            ┃ Pass Rate ┃ 95% CI           ┃ Avg Cost ┃ Avg Latency ┃
-┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━┩
-│ easy-multiply        │    100.0% │ (72.2%-100.0%)   │  $0.0005 │       320ms │
-│ tool-selection       │     90.0% │ (59.6%-98.2%)    │  $0.0006 │       450ms │
-│ multi-step-task      │     70.0% │ (39.7%-89.2%)    │  $0.0011 │       890ms │
-│ ambiguous-query      │     50.0% │ (23.7%-76.3%)    │  $0.0008 │       670ms │
-└──────────────────────┴───────────┴──────────────────┴──────────┴─────────────┘
-
-Failure Attribution:
-  tool-selection: Step 0 — called 'calculate' instead of 'lookup_country_info' (p=0.003)
-  multi-step-task: Step 2 — missing second tool call 'calculate' after lookup (p=0.01)
-  ambiguous-query: Step 0 — tool selection inconsistent across runs (p<0.001)
-
-Overall Pass Rate: 77.5% (68.4%-84.5%) — BELOW THRESHOLD
-Total Cost: $0.0600
+Overall Pass Rate: 100.0% (83.9%-100.0%)
+Total Cost: $0.0000
+Total Duration: 46ms
 ```
 
-That 100% on `easy-multiply`? Wilson CI says it's actually 72-100% with 10 trials. That `multi-step-task` at 70%? Step 2 is the bottleneck. Now you know what to fix.
+With your own agent every trial is a full run of it, on the API key it uses and at your expense. The run in the figure was 140 trials, one after the other: 11 cents and 15 minutes in February 2026. agentrial itself sends nothing anywhere, except when you ask for `--judge`.
 
----
+## Test your own agent
 
-## Why this exists
-
-Every agent framework demos 90%+ accuracy. Run those agents 100 times on the same task, pass rates drop to 60-80% with wide variance. Benchmarks measure one run; production sees thousands.
-
-No existing tool combines trajectory evaluation, multi-trial statistics, and CI/CD integration in a single open-source package. LangSmith requires paid accounts and LangChain lock-in. Promptfoo doesn't do multi-trial with confidence intervals. DeepEval and Arize don't do step-level failure attribution.
-
-agentrial fills that gap: open-source, free, local-first, works with any framework.
-
----
-
-## Core features
-
-**Statistical rigor by default.** Every evaluation runs N trials with Wilson confidence intervals. Bootstrap resampling for cost/latency. Benjamini-Hochberg correction for multiple comparisons. No single-run pass/fail.
-
-**Step-level failure attribution.** When tests fail, agentrial compares trajectories from passing and failing runs. Fisher exact test identifies the specific step where behavior diverges. You see "Step 2 tool selection is the problem" instead of "test failed."
-
-**Real cost tracking.** Token usage from API response metadata, not estimates. 45+ models across Anthropic, OpenAI, Google, Mistral, Meta, DeepSeek. Cost-per-correct-answer as a first-class metric — the number that actually matters for production.
-
-**Regression detection.** Fisher exact test on pass rates, Mann-Whitney U on cost/latency. Catches statistically significant drops between versions. Exit code 1 blocks your PR in CI.
-
-**Agent Reliability Score.** A single 0-100 composite metric that combines accuracy (40%), consistency (20%), cost efficiency (10%), latency (10%), trajectory quality (10%), and recovery (10%). One number to track across releases — like Lighthouse for agents.
-
-**Production monitoring.** Deploy `agentrial monitor` as a cron job or sidecar. CUSUM and Page-Hinkley detectors catch drift in pass rate, cost, and latency. Kolmogorov-Smirnov test detects distribution shifts. Alerts before users notice.
-
-**Local-first.** Data never leaves your machine. No accounts, no SaaS, no telemetry.
-
----
-
-## Writing tests
-
-```yaml
-suite: my-agent-tests
-agent: my_module.agent       # Python import path
-trials: 10
-threshold: 0.85
-
-cases:
-  - name: basic-math
-    input:
-      query: "What is 15 * 37?"
-    expected:
-      output_contains: ["555"]
-      tool_calls:
-        - tool: calculate
-
-  - name: capital-lookup
-    input:
-      query: "What is the capital of Japan?"
-    expected:
-      output_contains: ["Tokyo"]
-
-  - name: error-handling
-    input:
-      query: "Divide 10 by 0"
-    expected:
-      output_contains_any: ["undefined", "cannot", "error"]
-    max_cost: 0.05
-    max_latency_ms: 5000
-```
-
-For complex assertions, use the fluent Python API:
+An agent is a function that takes an `AgentInput` and returns an `AgentOutput`. In this one a random number stands in for the model, and sometimes it picks the wrong tool.
 
 ```python
-from agentrial import expect, AgentInput
+# my_agent.py
+import random
 
-result = agent(AgentInput(query="Book a flight to Rome"))
+from agentrial import AgentInput, AgentOutput, TrajectoryStep
+from agentrial.types import StepType
 
-expect(result).succeeded() \
-    .tool_called("search_flights", params_contain={"destination": "FCO"}) \
-    .cost_below(0.15) \
-    .latency_below(5000)
-```
+rng = random.Random(1)
 
-All assertion types: `output_contains`, `output_contains_any`, `exact_match`, `regex`, `tool_calls` with `params_contain`, per-step expectations via `step_expectations`. See [full docs](https://github.com/alepot55/agentrial/wiki).
-
----
-
-## Wrapping your agent
-
-agentrial needs a callable: `AgentInput -> AgentOutput`. Native adapters handle the wiring.
-
-```python
-# LangGraph
-from agentrial.runner.adapters import wrap_langgraph_agent
-agent = wrap_langgraph_agent(your_compiled_graph)
-
-# CrewAI
-from agentrial.runner.adapters import wrap_crewai_agent
-agent = wrap_crewai_agent(crew)
-
-# Custom — implement the protocol directly
-from agentrial.types import AgentInput, AgentOutput, AgentMetadata
 
 def agent(input: AgentInput) -> AgentOutput:
-    return AgentOutput(
-        output="result", steps=[],
-        metadata=AgentMetadata(total_tokens=100, cost=0.001, duration_ms=500.0),
-        success=True,
-    )
+    tool = "calculate" if rng.random() < 0.7 else "search"
+    answer = "4446" if tool == "calculate" else "about 4,400"
+    step = TrajectoryStep(0, StepType.TOOL_CALL, tool, {"query": input.query}, answer)
+    return AgentOutput(output=answer, steps=[step])
 ```
 
-| Framework | Adapter | What it captures |
-|---|---|---|
-| **LangGraph** | `wrap_langgraph_agent` | Callbacks, trajectory, tokens, cost |
-| **CrewAI** | `wrap_crewai_agent` | Task-level trajectory, crew cost |
-| **AutoGen** | `wrap_autogen_agent` | v0.4+ and legacy pyautogen |
-| **Pydantic AI** | `wrap_pydantic_ai_agent` | Tool calls, response parts, tokens |
-| **OpenAI Agents SDK** | `wrap_openai_agents_agent` | Runner integration, tool calls |
-| **smolagents (HF)** | `wrap_smolagents_agent` | Dict and object log formats |
-| **Any OTel agent** | Automatic | Span capture via OTel SDK |
-| **Custom** | `AgentInput -> AgentOutput` | Whatever you return |
+```yaml
+# test_product.yml
+suite: product
+agent: my_agent.agent
+threshold: 0.9
+cases:
+  - name: product
+    input:
+      query: "What is 247 * 18?"
+    expected:
+      output_contains: ["4446"]
+```
 
----
+`agentrial run -n 20` prints a table with one row per test, then this:
 
-## CI/CD
+```
+Overall Pass Rate: 60.0% (38.7%-78.1%)
+Total Cost: $0.0000
+Total Duration: 17ms
+
+Failures: product (60.0% pass rate)
+  Analysis: Step 0 shows highly
+significant divergence (adjusted p=0.000).
+Successful runs typically use
+'tool_call:calculate', while failed runs
+use 'tool_call:search'.
+  Most common failures: (8/20 trials)
+    - Missing expected substrings:
+['4446'] (8x)
+```
+
+The analysis compares the steps of the runs that passed with those of the runs that failed, with Fisher's exact test at each step. It names a step only if the difference survives the Benjamini-Hochberg correction. The command exits with 1 when the pass rate is below `threshold`.
+
+<details>
+<summary>Every check a test can make</summary>
+<br>
+
+| Under `expected` | Passes when |
+| --- | --- |
+| `output_contains` | the output has every string of the list |
+| `output_contains_any` | the output has at least one of them |
+| `exact_match` | the output is this string |
+| `regex` | the pattern is found in the output |
+| `tool_calls` | each `tool` was called, in any order. `params_contain` is compared with its first call only |
+
+| Beside `expected` | Passes when |
+| --- | --- |
+| `steps` | the step at `step_index` has this `expected_tool`, `params_contain` or `output_contains`. A step the agent never reached is skipped |
+| `max_cost` | the trial cost at most this many dollars |
+| `max_latency_ms` | the trial took at most this long |
+
+The same checks in Python, on one output:
+
+```python
+from agentrial import AgentInput, expect
+from my_agent import agent
+
+check = expect(agent(AgentInput(query="What is 247 * 18?")))
+check.succeeded().tool_called("calculate").cost_below(0.15).latency_below(5000)
+assert check.passed(), check.get_failures()
+```
+
+As a pytest test, which receives the results of all its trials. This one fails, because the agent misses the tool in 8 trials of 20:
+
+```python
+from agentrial.pytest_plugin import agent_test
+
+@agent_test(agent="my_agent.agent", query="What is 247 * 18?", trials=20)
+def test_uses_the_calculator(agent_result):
+    assert agent_result.tool_called_in_all("calculate")
+```
+
+</details>
+
+<details>
+<summary>LangGraph, CrewAI, OpenAI Agents and other frameworks</summary>
+<br>
+
+```python
+from agentrial.runner.adapters import wrap_langgraph_agent
+
+agent = wrap_langgraph_agent(compiled_graph)
+```
+
+Each adapter was run in December 2026 with agentrial 0.2.0, the version shown and a scripted model.
+
+| Framework | Function, and what it records |
+| --- | --- |
+| LangGraph 1.3 | `wrap_langgraph_agent`: steps. Tokens and cost with Anthropic models, 0 for both with OpenAI models |
+| OpenAI Agents SDK 0.29 | `wrap_openai_agent`: steps and tokens |
+| CrewAI 1.15 | `wrap_crewai_agent`: one step per task, and tokens |
+| AutoGen 0.7 | `wrap_autogen_agent`: one step per message |
+| smolagents 1.26 | `wrap_smolagents_agent`: tokens. Steps too, up to version 1.20 |
+| Pydantic AI 0.5 | `wrap_pydantic_ai_agent`: steps and tokens. It fails with version 0.6 and later |
+
+A CrewAI crew keeps counting tokens from one trial to the next, and an AutoGen agent remembers the earlier trials. Build them inside the function:
+
+```python
+def agent(input):
+    return wrap_autogen_agent(build_my_agent())(input)
+```
+
+For any other agent fill in the `AgentOutput` yourself, with `metadata=AgentMetadata(total_tokens=..., cost=...)` for tokens and cost. `calculate_cost(model, input_tokens, output_tokens)` in `agentrial.runner.adapters` knows 45 model names at their price of February 2026. An unknown name gets the price of its family, or 1 dollar per million tokens in and 3 out.
+
+</details>
+
+## How many trials
+
+<p><picture>
+  <source media="(min-width: 1100px) and (prefers-color-scheme: dark)" srcset=".github/readme/trials-wide-dark.svg">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/trials-narrow-dark.svg">
+  <source media="(min-width: 1100px)" srcset=".github/readme/trials-wide-light.svg">
+  <img src=".github/readme/trials-narrow-light.svg" width="100%" alt="The interval of the test 247 x 18 after each of its 20 trials. It starts from 21 to 100 percent after one pass, reaches 57 to 100 after five, and ends from 48 to 85 percent. Trials 6, 10, 11, 13, 16 and 20 failed.">
+</picture></p>
+
+`247 x 18` again, one column for each trial, from 0 to 100 percent. The row underneath marks the six that failed.
+
+The interval in percent, for a test that always passes and for one that passes 9 times in 10:
+
+| Trials | All pass | 9 in 10 pass |
+| --- | --- | --- |
+| 10 | 72 to 100 | 60 to 98 |
+| 20 | 84 to 100 | 70 to 97 |
+| 50 | 93 to 100 | 79 to 96 |
+| 100 | 96 to 100 | 83 to 94 |
+
+The default is 10. Set it with `-n`, or with `trials:` in `agentrial.yml`. These are Wilson intervals, which hold up when the count is small or the rate is near 100 percent.
+
+Identical runs differ even at settings meant to be deterministic: over ten of them, [Atil et al.](https://arxiv.org/abs/2408.04667) saw accuracy move by up to 15 percent.
+
+## Catch a regression
+
+```bash
+# save today's behaviour
+agentrial snapshot update -n 20
+# exits with 1 if a pass rate fell
+agentrial snapshot check -n 20
+```
+
+The snapshot is a JSON file in `.agentrial/snapshots`, to commit with the code. `check` compares pass rates with Fisher's exact test, cost and latency with Mann-Whitney U, and corrects for the number of comparisons. Only a lower pass rate makes it fail. `agentrial run` makes the same comparison when it finds a snapshot.
+
+<details>
+<summary>In GitHub Actions</summary>
+<br>
 
 ```yaml
-name: Agent Evaluation
+name: agent tests
 on: [push, pull_request]
-
 jobs:
-  eval:
+  agentrial:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install agentrial && pip install -e .
-      - run: agentrial run --trials 10 --threshold 0.85 -o results.json
+      - run: pip install agentrial -e .
+      - run: agentrial run -n 20 -o results.json && test -f results.json
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-Regression detection between runs:
+The repository is also an action, `alepot55/agentrial@v0.2.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
+
+</details>
+
+## Limits
+
+- **The verdict is the pass rate over all tests.** It looks at neither the interval nor the single tests. In the first figure `247 x 18` passed 70 percent of its trials, and the suite passed its threshold of 80 with 94.3.
+- **A suite that does not load exits with 0.** A wrong import path or a broken YAML file prints an error, and the command still succeeds. `test -f results.json` catches it when there is one suite.
+- **`trials:` in a suite file has no effect** on the command line. Use `-n` or `agentrial.yml`.
+- **Cost is often 0.** Of the adapters above only LangGraph reported it, and only with Anthropic models. Where it is 0, `max_cost` never fails.
+- **Trials run one at a time**, and `-o` keeps only the last suite when there are several.
+- **Version 0.2.0 is an alpha.**
+
+## Reference
+
+<details>
+<summary>Every command</summary>
+<br>
+
+| Command | What it does |
+| --- | --- |
+| `init` | Writes the sample agent, its tests and `agentrial.yml` |
+| `run [path]` | Runs the file given, or every `test_*.yml` here and in `tests/`. Exits with 1 below the threshold |
+| `snapshot update`, `snapshot check` | Saves a baseline, or compares with it |
+| `compare new.json -b old.json` | Exits with 1 if a test lost more than 10 points of pass rate. This is a fixed rule with no statistical test |
+| `baseline results.json` | Copies a report to `baseline.json` |
+| `ars results.json` | One score from 0 to 100: pass rate 40, consistency between tests 20, and 10 each for cost, latency, steps and recovery. Recovery counts the tests with both passes and failures, so a run with no failure gets at most 90 |
+| `pareto --models a,b` | Runs the first suite once per name and shows which ones no other beats on both cost and pass rate. Your agent must read the name from `input.context["model"]` |
+| `prompt track`, `diff`, `list` | Keeps the versions of a prompt file in `.agentrial/prompts` |
+| `security scan --mcp-config f.json` | Looks for 6 kinds of risk in the MCP tools the file describes: prompt injection, names that imitate known tools, hidden permissions, dangerous pairs of tools, write tools on a read-only server, credentials in clear. A file that only names its servers has no tools to check, and passes |
+| `monitor --baseline s.json` | Prints the settings of the drift detectors. They run from Python, one observation at a time |
+| `publish`, `verify` | Saves a result with a checksum in `~/.agentrial/registry`, and checks it. The suite is stored as `unknown`, so verify with `--suite-name unknown` |
+| `packs list` | Lists the test packs installed as Python entry points |
+| `dashboard` | Serves a JSON API on port 8080, documented at `/docs`. Needs `pip install "agentrial[dashboard]"` |
+| `config` | Prints the configuration in use |
+
+| Option of `run` | What it does |
+| --- | --- |
+| `-n`, `--trials` | Trials per test |
+| `-t`, `--threshold` | Lowest pass rate that succeeds, 0.85 if the suite does not say |
+| `-o`, `--output` | Saves a JSON report, with every trial and its steps, and bootstrap intervals for cost and latency |
+| `-c`, `--config` | Reads another file in place of `agentrial.yml` |
+| `--flamegraph`, `--html f.html` | Shows the pass rate at each step, in the terminal or in a page |
+| `--judge` | Scores the last output of each test from 1 to 5. With `agentrial[judge]` and an OpenAI key the judge is `gpt-4o-mini`, without the package it is a rule on length and error words. It does not change the exit code |
+| `--update-snapshots` | Saves the run as the new baseline |
+| `--json` | Prints the report after two lines of text. To parse it use `-o` |
+
+</details>
+
+<details>
+<summary>From Python: drift, judges, several agents</summary>
+<br>
+
+- `DriftDetector` in `agentrial.monitor` takes one `Observation` at a time and returns alerts. CUSUM, Page-Hinkley and a sliding window watch the pass rate, Kolmogorov-Smirnov watches cost and latency.
+- `LLMJudge` in `agentrial.evaluators.llm_judge` is a judge with your own `llm_fn`: repeated scores and their interval, the agreement between them, and a correction for bias if you give it labelled examples.
+- `evaluate_multi_agent` in `agentrial.evaluators.multi_agent` says which agents took part, which tool calls were repeated, how far a failure spread and how many tokens went into changes of agent.
+- `OTelTrajectoryCapture` in `agentrial.runner.otel` turns OpenTelemetry spans into steps. It works once per process, so it records the first trial only.
+- `compute_cost_per_correct` in `agentrial.metrics.basic` divides the cost by the trials that passed.
+
+</details>
+
+<details>
+<summary>Repeat the recorded run</summary>
+<br>
 
 ```bash
-agentrial compare results.json --baseline baseline.json
-```
-
-Fisher exact test (p < 0.05) detects statistically significant regressions. Exit code 1 blocks the PR.
-
----
-
-## Advanced features
-
-### Trajectory flame graphs
-
-```bash
-agentrial run --flamegraph                         # Terminal
-agentrial run --flamegraph --html flamegraph.html   # Interactive HTML
-```
-
-Visualize agent execution paths across trials. See where passing and failing runs diverge, step by step.
-
-### LLM-as-Judge
-
-```bash
-agentrial run --judge
-```
-
-A second LLM evaluates response quality with calibrated scoring. Krippendorff's alpha for inter-rater reliability, t-distribution CI for score estimates. Calibration protocol runs before scoring to ensure consistency.
-
-### Snapshot testing
-
-```bash
-agentrial snapshot update     # Save current behavior as baseline
-agentrial snapshot check      # Compare against baseline
-```
-
-Fisher exact test on pass rates, Mann-Whitney U on cost/latency, Benjamini-Hochberg correction across all comparisons.
-
-### MCP security scanner
-
-```bash
-agentrial security scan --mcp-config servers.json
-```
-
-Audits MCP server configurations for 6 vulnerability classes: prompt injection, tool shadowing, data exfiltration, permission escalation, rug pull, configuration weakness.
-
-### Pareto frontier
-
-```bash
-agentrial pareto --models claude-3-haiku,gpt-4o-mini,gemini-flash
-```
-
-Find the optimal cost-accuracy trade-off across models. ASCII plot in terminal.
-
-### Prompt version control
-
-```bash
-agentrial prompt track prompts/v2.txt
-agentrial prompt diff v1 v2
-```
-
-Track, diff, and compare prompt versions with statistical significance testing between them.
-
-### Benchmark registry
-
-```bash
-agentrial publish results.json --agent-name my-agent --agent-version 1.0.0
-agentrial verify --agent-name my-agent --agent-version 1.0.0 --suite-name my-suite
-```
-
-Publish evaluation results as verifiable benchmark files with SHA-256 integrity checksums.
-
-### Multi-agent evaluation
-
-Delegation accuracy, handoff fidelity, redundancy rate, cascade failure depth, communication efficiency — five metrics for multi-agent systems.
-
-### Dashboard
-
-```bash
-agentrial dashboard
-```
-
-Local FastAPI dashboard for browsing results, comparing runs, and tracking trends.
-
-### Eval packs
-
-```bash
-agentrial packs list
-```
-
-Domain-specific evaluation packages via Python entry points. Install a pack, get specialized test templates and evaluators.
-
----
-
-## VS Code extension
-
-Browse test suites, run evaluations, view flame graphs, and compare snapshots from your editor. Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=alepot55.agentrial-vscode) or search "agentrial" in extensions.
-
----
-
-## Statistical methods
-
-| Method | Purpose |
-|---|---|
-| **Wilson score interval** | Pass rate CI — accurate at 0%, 100%, and small N |
-| **Bootstrap resampling** | Cost/latency CI — non-parametric, 500 iterations |
-| **Fisher exact test** | Regression detection and failure attribution (p < 0.05) |
-| **Mann-Whitney U** | Cost/latency comparison between versions |
-| **Benjamini-Hochberg** | False discovery rate control for multiple comparisons |
-| **CUSUM / Page-Hinkley** | Sequential change-point detection for production monitoring |
-| **Kolmogorov-Smirnov** | Distribution shift detection |
-| **Krippendorff's alpha** | Inter-rater reliability for LLM-as-Judge |
-
-Failure attribution works by grouping trials into pass/fail, comparing tool call distributions at each step, and identifying the step with the lowest p-value as the most likely divergence point.
-
----
-
-## CLI reference
-
-```bash
-agentrial init                              # Scaffold sample project
-agentrial run                               # Run all tests
-agentrial run tests/ --trials 20            # Custom trials
-agentrial run -o results.json               # JSON export
-agentrial run --flamegraph                  # Trajectory flame graphs
-agentrial run --judge                       # LLM-as-Judge evaluation
-agentrial compare results.json -b base.json # Regression detection
-agentrial baseline results.json             # Save baseline
-agentrial snapshot update / check           # Snapshot testing
-agentrial security scan --mcp-config c.json # MCP security scan
-agentrial pareto --models m1,m2,m3          # Cost-accuracy Pareto frontier
-agentrial prompt track/diff/list            # Prompt version control
-agentrial monitor --baseline snap.json      # Production drift detection
-agentrial ars results.json                  # Agent Reliability Score
-agentrial publish results.json --agent-name X --agent-version Y
-agentrial verify --agent-name X --agent-version Y --suite-name Z
-agentrial packs list                        # Installed eval packs
-agentrial dashboard                         # Local dashboard
-```
-
----
-
-## How it compares
-
-| | agentrial | Promptfoo | LangSmith | DeepEval | Arize Phoenix |
-|---|---|---|---|---|---|
-| Multi-trial with CI | **Free** | — | $39/mo | — | — |
-| Confidence intervals | Wilson CI | — | — | — | — |
-| Step-level failure attribution | Fisher exact | — | — | — | Partial |
-| Framework-agnostic | 6 adapters + OTel | Yes | LangChain only | Yes | Yes |
-| Cost-per-correct-answer | Yes | — | — | — | — |
-| LLM-as-Judge with calibration | Krippendorff α | — | Yes | Yes | — |
-| Composite reliability score | ARS (0-100) | — | — | — | — |
-| MCP security scanning | 6 vuln classes | — | — | — | — |
-| Production drift detection | CUSUM + PH + KS | — | — | — | Partial |
-| VS Code extension | Yes | — | — | — | — |
-| Local-first | Yes | Yes | No | No | Self-host option |
-
----
-
-## Contributing
-
-```bash
-git clone https://github.com/alepot55/agentrial.git
+git clone https://github.com/alepot55/agentrial
 cd agentrial
-pip install -e ".[dev]"
-pytest                    # 450 tests
-ruff check .
-mypy agentrial/
+pip install agentrial anthropic
+export ANTHROPIC_API_KEY=...
+export AGENT_MODEL=claude-haiku-4-5-20251001
+agentrial run examples/benchmark/agentrial.yml -n 20 -o results.json
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+The model of the figure, `claude-3-haiku-20240307`, was retired on 20 April 2026, so a new run uses another one and gives other numbers. The recorded trials are in [results_haiku.json](examples/benchmark/results_haiku.json), and [draw.py](.github/readme/draw.py) draws both figures from them.
 
----
+</details>
 
-## License
+<details>
+<summary>Work on the code</summary>
+<br>
 
-[MIT](LICENSE)
+```bash
+git clone https://github.com/alepot55/agentrial
+cd agentrial
+pip install -e ".[dev,dashboard]" httpx
+pytest
+ruff check agentrial tests
+```
+
+This runs 450 tests. Without the dashboard packages it runs 438 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+
+</details>
+
+There is a [VS Code extension](https://marketplace.visualstudio.com/items?itemName=alepot55.agentrial-vscode) with the suites in the sidebar, and the [package is on PyPI](https://pypi.org/project/agentrial/).
+
+[MIT licence](LICENSE). Written by [Alessandro Potenza](https://alepot55.github.io/alepot55/projects/agentrial/).
