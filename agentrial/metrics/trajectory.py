@@ -7,9 +7,7 @@ steps are most likely responsible for test failures.
 from collections import Counter
 from typing import Any
 
-from scipy import stats
-
-from agentrial.metrics.statistical import benjamini_hochberg_correction
+from agentrial.metrics.statistical import benjamini_hochberg_correction, fisher_exact_test
 from agentrial.types import TrialResult
 
 
@@ -20,8 +18,8 @@ def compute_divergence(
 ) -> dict[str, Any]:
     """Compute divergence between successful and failed trials at a step.
 
-    Uses Fisher's exact test to determine if the action distribution
-    at this step differs significantly between successful and failed runs.
+    Compare each action against the remaining actions with Fisher's exact
+    test. Combine distinct contrasts into one step p-value using Bonferroni.
 
     Args:
         successful_trials: Trials that passed.
@@ -31,12 +29,13 @@ def compute_divergence(
     Returns:
         Dictionary with:
         - step_index: The analyzed step
-        - p_value: P-value from Fisher's exact test
+        - p_value: Step p-value before correction across steps
         - successful_actions: Action distribution in successful trials
         - failed_actions: Action distribution in failed trials
         - most_common_success: Most common action in successful trials
         - most_common_fail: Most common action in failed trials
     """
+
     # Extract actions at this step
     def get_action(trial: TrialResult) -> str | None:
         if step_index < len(trial.agent_output.steps):
@@ -44,60 +43,28 @@ def compute_divergence(
             return f"{step.step_type.value}:{step.name}"
         return None
 
-    successful_actions = [get_action(t) for t in successful_trials if get_action(t)]
-    failed_actions = [get_action(t) for t in failed_trials if get_action(t)]
-
-    if not successful_actions and not failed_actions:
-        return {
-            "step_index": step_index,
-            "p_value": 1.0,
-            "successful_actions": {},
-            "failed_actions": {},
-            "most_common_success": None,
-            "most_common_fail": None,
-        }
+    successful_actions = [a for t in successful_trials if (a := get_action(t))]
+    failed_actions = [a for t in failed_trials if (a := get_action(t))]
 
     # Count action distributions
     success_counts = Counter(successful_actions)
     fail_counts = Counter(failed_actions)
 
-    # Get all unique actions
-    all_actions = set(success_counts.keys()) | set(fail_counts.keys())
-
-    if len(all_actions) <= 1:
-        # All same action, no divergence possible
-        return {
-            "step_index": step_index,
-            "p_value": 1.0,
-            "successful_actions": dict(success_counts),
-            "failed_actions": dict(fail_counts),
-            "most_common_success": success_counts.most_common(1)[0][0]
-            if success_counts
-            else None,
-            "most_common_fail": fail_counts.most_common(1)[0][0] if fail_counts else None,
-        }
-
-    # Build contingency table for most common vs other actions
-    most_common = max(all_actions, key=lambda a: success_counts.get(a, 0) + fail_counts.get(a, 0))
-
-    table = [
-        [
-            success_counts.get(most_common, 0),
-            sum(c for a, c in success_counts.items() if a != most_common),
-        ],
-        [
-            fail_counts.get(most_common, 0),
-            sum(c for a, c in fail_counts.items() if a != most_common),
-        ],
-    ]
-
-    # Handle edge case where a row or column is all zeros
-    if any(sum(row) == 0 for row in table) or any(
-        table[0][i] + table[1][i] == 0 for i in range(2)
-    ):
-        p_value = 1.0
-    else:
-        _, p_value = stats.fisher_exact(table)
+    actions = sorted(success_counts.keys() | fail_counts.keys())
+    p_value = 1.0
+    if success_counts and fail_counts and len(actions) > 1:
+        # With two actions the second table just swaps the columns of the first.
+        contrasts = actions[:1] if len(actions) == 2 else actions
+        p_values = [
+            fisher_exact_test(
+                success_counts[action],
+                len(successful_actions),
+                fail_counts[action],
+                len(failed_actions),
+            )[1]
+            for action in contrasts
+        ]
+        p_value = min(1.0, min(p_values) * len(contrasts))
 
     return {
         "step_index": step_index,
@@ -188,9 +155,17 @@ def attribute_failures(trials: list[TrialResult]) -> dict[str, Any]:
         recommendation = (
             f"Step {most_likely_step} shows {significance} divergence "
             f"(adjusted p={most_likely['p_value']:.3f}). "
-            f"Successful runs typically use '{success_action}', "
-            f"while failed runs use '{fail_action}'."
         )
+        if success_action == fail_action:
+            recommendation += (
+                f"Both groups most often use '{success_action}'. "
+                "Compare their action counts at this step."
+            )
+        else:
+            recommendation += (
+                f"Successful runs typically use '{success_action}', "
+                f"while failed runs use '{fail_action}'."
+            )
 
     return {
         "most_likely_step": most_likely_step,
