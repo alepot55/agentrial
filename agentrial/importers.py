@@ -1,7 +1,8 @@
 """Read pass and fail counts from result files, whatever tool wrote them.
 
 Supported: agentrial reports, Inspect logs, promptfoo exports, the results of
-a Harbor job (the runner of Terminal-Bench), JUnit XML (as pytest writes it) and CSV files with a ``case`` and a ``passed`` column.
+a Harbor job (the runner of Terminal-Bench), JUnit XML (as pytest writes it)
+and CSV files with a ``case`` and a ``passed`` column.
 """
 
 from __future__ import annotations
