@@ -357,7 +357,7 @@ def run(
     type=float,
     default=1.0,
     show_default=True,
-    help="Lowest numeric score that counts as a pass, for Inspect logs",
+    help="Lowest numeric score that counts as a pass, for Inspect and Harbor",
 )
 @click.option(
     "--alpha",
@@ -375,8 +375,8 @@ def compare(
 ) -> None:
     """Tell a regression from noise, given the results of two runs.
 
-    Reads agentrial reports, Inspect logs, promptfoo JSON exports, JUnit XML
-    and CSV files with the columns case and passed. Several files on one side
+    Reads agentrial reports, Inspect logs, promptfoo JSON exports, Harbor job
+    results, JUnit XML and CSV files with the columns case and passed. Several files on one side
     are one run.
 
     Exit codes: 0 if nothing got worse beyond chance, 1 if something did, 2 if

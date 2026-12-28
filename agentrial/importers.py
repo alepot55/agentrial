@@ -1,7 +1,8 @@
 """Read pass and fail counts from result files, whatever tool wrote them.
 
-Supported: agentrial reports, Inspect logs, promptfoo exports, JUnit XML (as
-pytest writes it) and CSV files with a ``case`` and a ``passed`` column.
+Supported: agentrial reports, Inspect logs, promptfoo exports, the results of
+a Harbor job (the runner of Terminal-Bench), JUnit XML (as pytest writes it)
+and CSV files with a ``case`` and a ``passed`` column.
 """
 
 from __future__ import annotations
@@ -66,7 +67,8 @@ def load_counts(
     Args:
         paths: Files of the same run.
         scorer: Which scorer to read, for Inspect logs with more than one.
-        pass_score: Lowest numeric score that counts as a pass, for Inspect.
+        pass_score: Lowest numeric score that counts as a pass, for Inspect
+            and Harbor.
 
     Returns:
         The counts of the run.
@@ -104,10 +106,12 @@ def _load_file(path: Path, scorer: str | None, pass_score: float) -> RunCounts:
             return _from_promptfoo(data["results"]["results"])
         if isinstance(data.get("results"), list) and "suite" in data:
             return _from_agentrial(data["results"])
+        if "n_total_trials" in data and "stats" in data:
+            return _from_harbor(data, path, pass_score)
         if "eval" in data and "plan" in data:
             raise ResultsError(f"{path}: this Inspect log has no samples")
     raise ResultsError(
-        f"{path}: not an agentrial report, an Inspect log or a promptfoo export"
+        f"{path}: not an agentrial report, an Inspect log, a promptfoo export or a Harbor job"
     )
 
 
@@ -196,6 +200,27 @@ def _from_promptfoo(results: list[dict[str, Any]]) -> RunCounts:
         if len(prompts) > 1:
             parts.append(f"prompt {result.get('promptIdx')}")
         counts.add(" | ".join(p for p in parts if p) or "test", bool(result["success"]))
+    return counts
+
+
+def _from_harbor(job: dict[str, Any], path: Path, pass_score: float) -> RunCounts:
+    counts = RunCounts(source="Harbor")
+    evals = job["stats"]["evals"]
+    if len(evals) != 1:
+        raise ResultsError(f"{path}: the job has {len(evals)} evals, it must have one")
+    stats = next(iter(evals.values()))
+
+    # Trials are listed under the reward they got, as task__suffix. Those that
+    # crashed before the verifier have no reward and are only in the total.
+    rewards = stats.get("reward_stats", {}).get("reward", {})
+    listed = 0
+    for reward, trials in rewards.items():
+        for trial in trials:
+            counts.add(trial.rsplit("__", 1)[0], float(reward) >= pass_score)
+        listed += len(trials)
+        if float(reward) not in (0, 1):
+            counts.partial += len(trials)
+    counts.errors = max(0, job["n_total_trials"] - listed)
     return counts
 
 

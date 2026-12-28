@@ -100,7 +100,7 @@ def _print_cases(cases: list[CaseChange], console: Console) -> None:
     table.add_column("", no_wrap=True)
     for case in moved[:MAX_ROWS]:
         before, n_before, now, n_now = case.counts
-        label = "[dim]noise[/dim]"
+        label = "[dim]unclear[/dim]"
         if case.significant:
             label = "[red]worse[/red]" if case.delta < 0 else "[green]better[/green]"
         table.add_row(
