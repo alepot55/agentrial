@@ -10,6 +10,7 @@ installed in the test environment, these tests verify:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -543,3 +544,50 @@ class TestLazyImports:
 
         adapter = LangGraphAdapter(graph=MagicMock())
         assert isinstance(adapter, BaseAdapter)
+
+
+# --- Shapes of the current versions ---
+
+
+class TestCurrentFrameworkVersions:
+    """Results as Pydantic AI 2 and smolagents 1.26 return them."""
+
+    def test_pydantic_ai_output_and_usage_property(self) -> None:
+        from agentrial.runner.adapters.pydantic_ai import PydanticAIAdapter
+
+        agent = MagicMock()
+        agent.run_sync.return_value = SimpleNamespace(
+            output="42",
+            usage=SimpleNamespace(input_tokens=10, output_tokens=3),
+            all_messages=lambda: [],
+        )
+        result = PydanticAIAdapter(agent)(AgentInput(query="q"))
+        assert result.success, result.error
+        assert result.output == "42"
+        assert result.metadata.prompt_tokens == 10
+        assert result.metadata.completion_tokens == 3
+
+    def test_smolagents_steps_from_memory(self) -> None:
+        from agentrial.runner.adapters.smolagents import SmolAgentsAdapter
+
+        agent = SimpleNamespace(
+            run=lambda query: "2",
+            memory=SimpleNamespace(
+                steps=[
+                    SimpleNamespace(task="q"),
+                    SimpleNamespace(
+                        tool_calls=[SimpleNamespace(name="add", arguments={"x": 1})],
+                        model_output="thinking",
+                        observations="2",
+                    ),
+                ]
+            ),
+        )
+        result = SmolAgentsAdapter(agent)(AgentInput(query="q"))
+        assert result.success, result.error
+        assert [s.step_type for s in result.steps] == [
+            StepType.TOOL_CALL,
+            StepType.LLM_CALL,
+            StepType.OBSERVATION,
+        ]
+        assert result.steps[0].name == "add"

@@ -85,8 +85,11 @@ class SmolAgentsAdapter(BaseAdapter):
 
     def _extract_trajectory(self, recorder: TrajectoryRecorder) -> None:
         """Extract trajectory from agent's logs."""
-        # smolagents stores execution logs in agent.logs
-        logs = getattr(self.agent, "logs", [])
+        # Version 1.21 removed agent.logs, the steps are in agent.memory
+        memory = getattr(self.agent, "memory", None)
+        logs = getattr(memory, "steps", None)
+        if not isinstance(logs, list):
+            logs = getattr(self.agent, "logs", [])
 
         for log_entry in logs:
             # Each log entry can contain LLM output and tool calls
@@ -149,11 +152,12 @@ class SmolAgentsAdapter(BaseAdapter):
                 )
 
         # LLM output from the step
-        if hasattr(entry, "llm_output") and entry.llm_output:
+        llm_output = getattr(entry, "model_output", None) or getattr(entry, "llm_output", None)
+        if llm_output:
             recorder.add_step(
                 step_type=StepType.LLM_CALL,
                 name="llm_response",
-                output=str(entry.llm_output),
+                output=str(llm_output),
             )
 
         # Observations
