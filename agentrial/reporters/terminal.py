@@ -47,7 +47,7 @@ def get_pass_rate_style(pass_rate: float, threshold: float) -> str:
 VERDICT_LABELS = {
     Verdict.PASSED.value: ("pass", "green"),
     Verdict.FAILED.value: ("fail", "red"),
-    Verdict.INCONCLUSIVE.value: ("unsure", "yellow"),
+    Verdict.UNSURE.value: ("unsure", "yellow"),
 }
 
 
@@ -59,9 +59,9 @@ def print_results(
     Args:
         suite_result: The suite result to print.
         verbose: Whether to print detailed information.
-        strict: Whether inconclusive test cases count as failures.
+        strict: Whether unsure test cases count as failures.
     """
-    passed = suite_result.passed and not (strict and suite_result.inconclusive)
+    passed = suite_result.passed and not (strict and suite_result.unsure)
 
     # Print header
     console.print()
@@ -119,7 +119,7 @@ def print_results(
     console.print(f"[bold]Total Duration:[/bold] {format_latency(suite_result.total_duration_ms)}")
     console.print()
 
-    _print_inconclusive(suite_result, strict=strict)
+    _print_unsure(suite_result, strict=strict)
 
     # Print failure attribution when there are failures (not just in verbose mode)
     has_failures = any(r.pass_rate < 1.0 for r in suite_result.results)
@@ -127,18 +127,18 @@ def print_results(
         _print_failure_attribution(suite_result, verbose=verbose)
 
 
-def _print_inconclusive(suite_result: SuiteResult, strict: bool = False) -> None:
+def _print_unsure(suite_result: SuiteResult, strict: bool = False) -> None:
     """Say which test cases need more trials, and about how many."""
-    inconclusive = suite_result.inconclusive
-    if not inconclusive:
+    unsure = suite_result.unsure
+    if not unsure:
         return
 
     threshold = suite_result.suite.threshold
     console.print(
-        f"[yellow]Too few trials to tell if {len(inconclusive)} of "
+        f"[yellow]Too few trials to tell if {len(unsure)} of "
         f"{len(suite_result.results)} test cases reach {format_percentage(threshold)}:[/yellow]"
     )
-    for result in inconclusive:
+    for result in unsure:
         needed = trials_to_decide(result.pass_rate, threshold)
         advice = (
             f"about {needed} trials at this pass rate"

@@ -1,6 +1,6 @@
 # agentrial
 
-agentrial runs each test of an AI agent many times and reports the pass rate with its 95 percent confidence interval.
+agentrial runs each test of an AI agent many times and reports the pass rate with its 95 percent confidence interval. It also takes two runs you already have, from Inspect, promptfoo, Harbor or pytest, and [says if a drop is real or noise](#compare-two-runs-of-another-tool).
 
 <p><picture>
   <source media="(min-width: 1100px) and (prefers-color-scheme: dark)" srcset=".github/readme/cases-wide-dark.svg">
@@ -290,7 +290,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-The repository is also an action, `alepot55/agentrial@v0.2.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
+The repository is also an action, `alepot55/agentrial@v0.3.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
 
 </details>
 
@@ -298,7 +298,7 @@ The repository is also an action, `alepot55/agentrial@v0.2.0`, which posts the t
 
 - **Cost is often 0.** Of the adapters above only LangGraph reported it, and only with Anthropic models. Where it is 0, `max_cost` never fails.
 - **Trials run one at a time**, and `-o` keeps only the last suite when there are several.
-- **Version 0.2.0 is an alpha.**
+- **Version 0.3.0 is an alpha.**
 
 ## Reference
 

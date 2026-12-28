@@ -20,7 +20,7 @@ class Verdict(StrEnum):
 
     PASSED = "passed"
     FAILED = "failed"
-    INCONCLUSIVE = "inconclusive"
+    UNSURE = "unsure"
 
 
 def decide(interval: ConfidenceInterval, threshold: float) -> Verdict:
@@ -32,13 +32,13 @@ def decide(interval: ConfidenceInterval, threshold: float) -> Verdict:
 
     Returns:
         PASSED if the whole interval is at or above the threshold, FAILED if
-        it is all below, INCONCLUSIVE if the threshold falls inside it.
+        it is all below, UNSURE if the threshold falls inside it.
     """
     if interval.lower >= threshold:
         return Verdict.PASSED
     if interval.upper < threshold:
         return Verdict.FAILED
-    return Verdict.INCONCLUSIVE
+    return Verdict.UNSURE
 
 
 def trials_to_decide(pass_rate: float, threshold: float) -> int | None:
@@ -60,7 +60,7 @@ def trials_to_decide(pass_rate: float, threshold: float) -> int | None:
         # The count is left fractional: rounding it would make the answer jump
         # up and down as the number of trials grows.
         interval = wilson_confidence_interval(pass_rate * trials, trials)
-        return decide(interval, threshold) is not Verdict.INCONCLUSIVE
+        return decide(interval, threshold) is not Verdict.UNSURE
 
     if not settled(MAX_TRIALS_ESTIMATE):
         return None
@@ -97,14 +97,14 @@ def decide_so_far(successes: int, trials: int, threshold: float, alpha: float = 
         alpha: Highest probability of each of the two wrong verdicts.
 
     Returns:
-        PASSED or FAILED when the run can stop, INCONCLUSIVE to go on.
+        PASSED or FAILED when the run can stop, UNSURE to go on.
     """
     failures = trials - successes
     if threshold <= 0:
         return Verdict.PASSED
     if threshold >= 1:
         # No number of passes proves a rate of 1, one failure disproves it
-        return Verdict.FAILED if failures else Verdict.INCONCLUSIVE
+        return Verdict.FAILED if failures else Verdict.UNSURE
 
     a, b = successes + 1, failures + 1
     log_at_threshold = successes * math.log(threshold) + failures * math.log(1 - threshold)
@@ -117,4 +117,4 @@ def decide_so_far(successes: int, trials: int, threshold: float, alpha: float = 
         return Verdict.PASSED
     if log_below >= log_needed:
         return Verdict.FAILED
-    return Verdict.INCONCLUSIVE
+    return Verdict.UNSURE

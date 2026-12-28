@@ -261,7 +261,7 @@ def run(
         suite_result = engine.run_suite(agent, suite)
         all_results.append(suite_result)
 
-        if not suite_result.passed or (strict and suite_result.inconclusive):
+        if not suite_result.passed or (strict and suite_result.unsure):
             total_passed = False
 
         # Print results

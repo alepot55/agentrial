@@ -46,7 +46,7 @@ def export_json(suite_result: SuiteResult) -> dict[str, Any]:
         },
         "summary": {
             "passed": suite_result.passed,
-            "inconclusive": len(suite_result.inconclusive),
+            "unsure": len(suite_result.unsure),
             "overall_pass_rate": suite_result.overall_pass_rate,
             "overall_pass_rate_ci": {
                 "lower": suite_result.overall_pass_rate_ci.lower,

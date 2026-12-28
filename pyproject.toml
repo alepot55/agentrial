@@ -1,12 +1,12 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-fancy-pypi-readme"]
 build-backend = "hatchling.build"
 
 [project]
 name = "agentrial"
-version = "0.2.0"
-description = "The pytest for AI agents. Statistical evaluation with confidence intervals, trajectory analysis, and CI/CD regression detection."
-readme = "README.md"
+version = "0.3.0"
+description = "Runs each test of an AI agent many times, and tells a real regression from noise. Reads the results of Inspect, promptfoo, Harbor and pytest."
+dynamic = ["readme"]
 license = "MIT"
 requires-python = ">=3.11"
 authors = [
@@ -119,3 +119,18 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4"]
+
+# The README on PyPI: its relative links and pictures need whole addresses.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(src|srcset)="(\.github/[^"]+)"'
+replacement = '\1="https://raw.githubusercontent.com/alepot55/agentrial/main/\2"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?:|#)([^)]+)\)'
+replacement = '](https://github.com/alepot55/agentrial/blob/main/\1)'
