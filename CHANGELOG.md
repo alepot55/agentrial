@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   threshold falls inside the interval. For an unsure one the output estimates how many trials
   would settle it. The verdict is also in the JSON report.
 - `agentrial run --strict` fails when a test case is unsure.
+- `agentrial run --until-sure` stops each test case once there is enough evidence, with a test that
+  can be read after every trial.
 - `examples/noise_floor`: how far the score of 67 systems on Terminal-Bench 2.0 moves between two
   runs with no change.
 - `agentrial compare` reads the results of other tools: Inspect logs, promptfoo exports,

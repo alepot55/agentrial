@@ -222,6 +222,18 @@ An unsure test does not change the exit code. With `agentrial run --strict` it d
 
 Each test is judged on its own interval, at 95 percent. A test whose true pass rate is exactly the threshold comes out as a fail by chance in 2 to 9 runs of 100, depending on the threshold and the trials (from 5 to 100). With many tests, keep the threshold a little below what the agent really does.
 
+## Stop when it is sure
+
+```bash
+agentrial run --until-sure --trials 100
+```
+
+Each test runs until its verdict is sure, up to 100 trials. A test that always passes stops after 20 with a threshold of 80 percent, one that always fails after 3.
+
+Doing this by hand, reading the interval after each trial and stopping when it clears the threshold, is not safe. With a true pass rate exactly at 80 percent and up to 200 trials, it called the test a fail in 22 percent of 1,000 simulations. `--until-sure` uses a test made to be read at every trial, and was wrong in 3 percent. Its limit is 5 percent for each kind of mistake.
+
+A pass rate close to the threshold can use all the trials and stay unsure. The suite fails if a test fails, and the average is not looked at, because the tests have different numbers of trials.
+
 ## How many trials
 
 <p><picture>
@@ -316,6 +328,7 @@ The repository is also an action, `alepot55/agentrial@v0.2.0`, which posts the t
 | `-n`, `--trials` | Trials per test |
 | `-t`, `--threshold` | Lowest pass rate that succeeds. Without it, the one in the suite file, then in `agentrial.yml`, then 0.85 |
 | `--strict` | Fails when a test is unsure |
+| `--until-sure` | Stops each test once its verdict is sure. `-n` is then the limit |
 | `-o`, `--output` | Saves a JSON report, with every trial and its steps, and bootstrap intervals for cost and latency |
 | `-c`, `--config` | Reads another file in place of `agentrial.yml` |
 | `--flamegraph`, `--html f.html` | Shows the pass rate at each step, in the terminal or in a page |
@@ -366,7 +379,7 @@ pytest
 ruff check agentrial tests
 ```
 
-This runs 503 tests. Without the dashboard packages it runs 491 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+This runs 509 tests. Without the dashboard packages it runs 497 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 </details>
 
