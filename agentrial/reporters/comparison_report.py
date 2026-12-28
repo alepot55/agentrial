@@ -54,8 +54,9 @@ def print_run_comparison(
             console.print("These trials are too few to detect any drop.")
         else:
             console.print(
-                f"With these trials a drop shows from about {comparison.smallest_drop * 100:.1f} "
-                "points. A smaller one can be there and stay unseen.",
+                "With these trials only a measured drop of about "
+                f"{comparison.smallest_drop * 100:.1f} points or more counts. "
+                "A smaller one can be real and stay unseen.",
                 soft_wrap=True,
             )
 
