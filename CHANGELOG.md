@@ -12,8 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   threshold falls inside the interval. For an unsure one the output estimates how many trials
   would settle it. The verdict is also in the JSON report.
 - `agentrial run --strict` fails when a test case is unsure.
-- `agentrial compare` reads the results of other tools: Inspect logs, promptfoo exports, JUnit XML
-  and CSV files. It also says the smallest measured drop that would have counted.
+- `examples/noise_floor`: how far the score of 67 systems on Terminal-Bench 2.0 moves between two
+  runs with no change.
+- `agentrial compare` reads the results of other tools: Inspect logs, promptfoo exports,
+  Harbor job results, JUnit XML and CSV files. It also says the smallest measured drop that would have counted.
 
 ### Changed
 - A suite fails when one test case is below the threshold beyond doubt, even if the average of

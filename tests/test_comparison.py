@@ -161,6 +161,17 @@ class TestImporters:
         assert run.passes["greets | q=hi"] == 1
         assert run.errors == 1
 
+    def test_harbor_job(self, tmp_path: Path) -> None:
+        rewards = {"1.0": ["fix-git__a1", "fix-git__b2"], "0.0": ["fix-git__c3", "chess__d4"]}
+        job = {
+            "n_total_trials": 5,
+            "stats": {"evals": {"agent__bench": {"reward_stats": {"reward": rewards}}}},
+        }
+        run = load_counts([write(tmp_path / "result.json", job)])
+        assert run.trials == {"fix-git": 3, "chess": 1}
+        assert run.passes["fix-git"] == 2
+        assert run.errors == 1
+
     def test_junit_groups_pytest_repeat(self, tmp_path: Path) -> None:
         path = write(
             tmp_path / "run.xml",
