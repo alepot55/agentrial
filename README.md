@@ -168,7 +168,7 @@ agentrial compare new.json --baseline old.json
 2 test cases in both runs, 40 trials before and 40 now
 
 No change beyond noise: average pass rate 100.0% to 87.5% (-12.5 points, p 0.056)
-With these trials a drop shows from about 15.0 points. A smaller one can be there and stay unseen.
+With these trials only a measured drop of about 15.0 points or more counts. A smaller one can be real and stay unseen.
 ```
 
 This is a promptfoo export of two tests, each repeated 20 times. The exit code is 0 here, 1 when the new run is worse, 2 when the files cannot be compared.
@@ -363,7 +363,7 @@ pytest
 ruff check agentrial tests
 ```
 
-This runs 501 tests. Without the dashboard packages it runs 489 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+This runs 502 tests. Without the dashboard packages it runs 490 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 </details>
 

@@ -85,6 +85,17 @@ class TestCompareRuns:
         assert compare_runs(make_run(a=(20 - lost, 20)), old).regression
         assert not compare_runs(make_run(a=(21 - lost, 20)), old).regression
 
+    def test_smallest_drop_grows_with_the_noise(self) -> None:
+        # 30 cases, one trial each. Without noise 6 lost passes are enough.
+        old = {f"c{i}": (1, 1) for i in range(30)}
+        quiet = compare_runs(make_run(**old), make_run(**old)).smallest_drop
+        assert quiet == pytest.approx(6 / 30)
+        # With 10 cases that flip, 5 each way, it takes 9 against 1
+        flips = {f"d{i}": (int(i < 5), 1) for i in range(10)}
+        flipped = {name: (1 - passed, 1) for name, (passed, _) in flips.items()}
+        noisy = compare_runs(make_run(**old, **flipped), make_run(**old, **flips)).smallest_drop
+        assert noisy == pytest.approx(8 / 40)
+
     def test_too_few_trials_to_detect_anything(self) -> None:
         run = make_run(a=(2, 2))
         assert compare_runs(run, run).smallest_drop is None
