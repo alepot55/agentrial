@@ -13,7 +13,7 @@ from agentrial.types import ConfidenceInterval
 
 
 def wilson_confidence_interval(
-    successes: int,
+    successes: float,
     trials: int,
     confidence_level: float = 0.95,
 ) -> ConfidenceInterval:

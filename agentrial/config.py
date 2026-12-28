@@ -126,11 +126,12 @@ def _parse_test_case(data: dict[str, Any]) -> TestCase:
     )
 
 
-def load_suite_from_yaml(yaml_path: Path) -> Suite:
+def load_suite_from_yaml(yaml_path: Path, config: Config | None = None) -> Suite:
     """Load a test suite from a YAML file.
 
     Args:
         yaml_path: Path to the YAML file.
+        config: Supplies trials and threshold when the file does not set them.
 
     Returns:
         Loaded test suite.
@@ -148,13 +149,14 @@ def load_suite_from_yaml(yaml_path: Path) -> Suite:
     if not data:
         raise ValueError(f"Empty or invalid YAML file: {yaml_path}")
 
+    config = config or Config()
     cases = [_parse_test_case(case) for case in data.get("cases", [])]
 
     return Suite(
         name=data.get("suite", yaml_path.stem),
         agent=data.get("agent", ""),
-        trials=data.get("trials", 10),
-        threshold=data.get("threshold", 0.85),
+        trials=data.get("trials", config.trials),
+        threshold=data.get("threshold", config.threshold),
         cases=cases,
         tags=data.get("tags", []),
     )
@@ -208,17 +210,19 @@ def load_suite_from_python(python_path: Path) -> Suite:
     return suite
 
 
-def load_suite(path: Path) -> Suite:
+def load_suite(path: Path, config: Config | None = None) -> Suite:
     """Load a test suite from a file (YAML or Python).
 
     Args:
         path: Path to the test file.
+        config: Supplies trials and threshold when a YAML file does not set
+            them. A Suite built in Python always carries its own.
 
     Returns:
         Loaded test suite.
     """
     if path.suffix in (".yml", ".yaml"):
-        return load_suite_from_yaml(path)
+        return load_suite_from_yaml(path, config)
     elif path.suffix == ".py":
         return load_suite_from_python(path)
     else:

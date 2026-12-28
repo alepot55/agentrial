@@ -156,6 +156,28 @@ For any other agent fill in the `AgentOutput` yourself, with `metadata=AgentMeta
 
 </details>
 
+## Pass, fail or unsure
+
+The table gives each test a verdict, read from its interval:
+
+| Verdict | The interval is |
+| --- | --- |
+| pass | all at or above `threshold` |
+| fail | all below it |
+| unsure | on both sides: the trials are too few to tell |
+
+A test that fails fails the suite, even when the other tests keep the average above the threshold. For a test that is unsure the output says about how many trials would settle it, if the pass rate stays the same. In the first figure, with a threshold of 80 percent, `247 x 18` is unsure after 20 trials: it needs about 62.
+
+An unsure test does not change the exit code. With `agentrial run --strict` it does.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | every suite passed |
+| 1 | a suite failed |
+| 2 | a suite could not be loaded, so it was never tested |
+
+Each test is judged on its own interval, at 95 percent. A test whose true pass rate is exactly the threshold comes out as a fail by chance in 2 to 9 runs of 100, depending on the threshold and the trials (from 5 to 100). With many tests, keep the threshold a little below what the agent really does.
+
 ## How many trials
 
 <p><picture>
@@ -176,7 +198,7 @@ The interval in percent, for a test that always passes and for one that passes 9
 | 50 | 93 to 100 | 79 to 96 |
 | 100 | 96 to 100 | 83 to 94 |
 
-The default is 10. Set it with `-n`, or with `trials:` in `agentrial.yml`. These are Wilson intervals, which hold up when the count is small or the rate is near 100 percent.
+The default is 10. Set it with `-n`, with `trials:` in the suite file, or with `trials:` in `agentrial.yml`, in this order. These are Wilson intervals, which hold up when the count is small or the rate is near 100 percent.
 
 Identical runs differ even at settings meant to be deterministic: over ten of them, [Atil et al.](https://arxiv.org/abs/2408.04667) saw accuracy move by up to 15 percent.
 
@@ -207,7 +229,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install agentrial -e .
-      - run: agentrial run -n 20 -o results.json && test -f results.json
+      - run: agentrial run -n 20 -o results.json
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -218,9 +240,6 @@ The repository is also an action, `alepot55/agentrial@v0.2.0`, which posts the t
 
 ## Limits
 
-- **The verdict is the pass rate over all tests.** It looks at neither the interval nor the single tests. In the first figure `247 x 18` passed 70 percent of its trials, and the suite passed its threshold of 80 with 94.3.
-- **A suite that does not load exits with 0.** A wrong import path or a broken YAML file prints an error, and the command still succeeds. `test -f results.json` catches it when there is one suite.
-- **`trials:` in a suite file has no effect** on the command line. Use `-n` or `agentrial.yml`.
 - **Cost is often 0.** Of the adapters above only LangGraph reported it, and only with Anthropic models. Where it is 0, `max_cost` never fails.
 - **Trials run one at a time**, and `-o` keeps only the last suite when there are several.
 - **Version 0.2.0 is an alpha.**
@@ -234,8 +253,8 @@ The repository is also an action, `alepot55/agentrial@v0.2.0`, which posts the t
 | Command | What it does |
 | --- | --- |
 | `init` | Writes the sample agent, its tests and `agentrial.yml` |
-| `run [path]` | Runs the file given, or every `test_*.yml` here and in `tests/`. Exits with 1 below the threshold |
-| `snapshot update`, `snapshot check` | Saves a baseline, or compares with it |
+| `run [path]` | Runs the file given, or every `test_*.yml` here and in `tests/`. Exits with 1 below the threshold, with 2 if a suite does not load |
+| `snapshot update`, `snapshot check` | Saves a baseline, or compares with it. `check` exits with 2 if there is no baseline |
 | `compare new.json -b old.json` | Exits with 1 if a test lost more than 10 points of pass rate. This is a fixed rule with no statistical test |
 | `baseline results.json` | Copies a report to `baseline.json` |
 | `ars results.json` | One score from 0 to 100: pass rate 40, consistency between tests 20, and 10 each for cost, latency, steps and recovery. Recovery counts the tests with both passes and failures, so a run with no failure gets at most 90 |
@@ -251,7 +270,8 @@ The repository is also an action, `alepot55/agentrial@v0.2.0`, which posts the t
 | Option of `run` | What it does |
 | --- | --- |
 | `-n`, `--trials` | Trials per test |
-| `-t`, `--threshold` | Lowest pass rate that succeeds, 0.85 if the suite does not say |
+| `-t`, `--threshold` | Lowest pass rate that succeeds. Without it, the one in the suite file, then in `agentrial.yml`, then 0.85 |
+| `--strict` | Fails when a test is unsure |
 | `-o`, `--output` | Saves a JSON report, with every trial and its steps, and bootstrap intervals for cost and latency |
 | `-c`, `--config` | Reads another file in place of `agentrial.yml` |
 | `--flamegraph`, `--html f.html` | Shows the pass rate at each step, in the terminal or in a page |
@@ -302,7 +322,7 @@ pytest
 ruff check agentrial tests
 ```
 
-This runs 450 tests. Without the dashboard packages it runs 438 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+This runs 474 tests. Without the dashboard packages it runs 462 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 </details>
 

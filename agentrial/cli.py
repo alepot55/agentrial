@@ -69,14 +69,19 @@ def main(ctx: click.Context, verbose: bool) -> None:
 @click.option(
     "-n",
     "--trials",
-    type=int,
-    help="Number of trials per test case (overrides config)",
+    type=click.IntRange(min=1),
+    help="Number of trials per test case (overrides suite and config)",
 )
 @click.option(
     "-t",
     "--threshold",
     type=float,
-    help="Minimum pass rate threshold (overrides config)",
+    help="Minimum pass rate threshold (overrides suite and config)",
+)
+@click.option(
+    "--strict",
+    is_flag=True,
+    help="Fail when the trials are too few to tell if a test case passes",
 )
 @click.option(
     "-o",
@@ -119,6 +124,7 @@ def run(
     config_path: str | None,
     trials: int | None,
     threshold: float | None,
+    strict: bool,
     output_path: str | None,
     json_output: bool,
     flamegraph: bool,
@@ -138,16 +144,15 @@ def run(
         agentrial run --trials 20 --threshold 0.9
 
         agentrial run -o results.json
+
+    Exit codes: 0 if every suite passed, 1 if one failed, 2 if one could not
+    be loaded and so was never tested.
     """
     verbose = ctx.obj.get("verbose", False)
 
     # Load configuration
     cfg_path = Path(config_path) if config_path else None
     config = load_config(cfg_path)
-
-    # Override with CLI options
-    effective_trials = trials or config.trials
-    _ = threshold or config.threshold  # Used by suite override below
 
     # Find test files
     if test_path:
@@ -183,34 +188,40 @@ def run(
     # Run each suite
     all_results = []
     total_passed = True
+    not_run: list[Path] = []
 
     for test_file in test_files:
         console.print(f"\n[bold]Running:[/bold] {test_file}")
 
         try:
-            suite = load_suite(test_file)
+            suite = load_suite(test_file, config)
         except yaml.YAMLError as e:
             console.print(f"[red]YAML parse error in {test_file}:[/red]")
             console.print(f"  {e}")
             console.print("[dim]Hint: check indentation and quoting in your YAML file.[/dim]")
+            not_run.append(test_file)
             continue
         except ValueError as e:
             console.print(f"[red]Invalid test file {test_file}: {e}[/red]")
             console.print(
                 "[dim]Hint: ensure your YAML has 'suite', 'agent', and 'cases' fields.[/dim]"
             )
+            not_run.append(test_file)
             continue
         except Exception as e:
             console.print(f"[red]Error loading {test_file}: {e}[/red]")
+            not_run.append(test_file)
             continue
 
         # Override suite settings
-        if threshold:
+        if trials is not None:
+            suite.trials = trials
+        if threshold is not None:
             suite.threshold = threshold
 
         # Create engine and run
         # Disable progress bar for JSON output to avoid interfering with stdout
-        engine = MultiTrialEngine(trials=effective_trials, show_progress=not json_output)
+        engine = MultiTrialEngine(trials=suite.trials, show_progress=not json_output)
 
         # Ensure cwd is in path for agent imports
         _ensure_cwd_in_path()
@@ -234,12 +245,13 @@ def run(
                     "  3. Does the module have import errors? "
                     f"Try: python -c \"import {agent_module}\""
                 )
+            not_run.append(test_file)
             continue
 
         suite_result = engine.run_suite(agent, suite)
         all_results.append(suite_result)
 
-        if not suite_result.passed:
+        if not suite_result.passed or (strict and suite_result.inconclusive):
             total_passed = False
 
         # Print results
@@ -248,7 +260,7 @@ def run(
 
             print(json.dumps(export_json(suite_result), indent=2))
         else:
-            print_results(suite_result, verbose=verbose)
+            print_results(suite_result, verbose=verbose, strict=strict)
 
         # Show flame graph if requested
         if flamegraph and not json_output:
@@ -317,6 +329,12 @@ def run(
         if output_path:
             save_json_report(suite_result, output_path)
             console.print(f"[dim]Report saved to {output_path}[/dim]")
+
+    if not_run:
+        console.print(f"\n[red]{len(not_run)} test file(s) could not be run:[/red]")
+        for test_file in not_run:
+            console.print(f"  {test_file}")
+        sys.exit(2)
 
     # Exit with appropriate code
     sys.exit(0 if total_passed else 1)
@@ -702,7 +720,7 @@ def snapshot() -> None:
 
 @snapshot.command("update")
 @click.argument("test_path", type=click.Path(exists=True), required=False)
-@click.option("-n", "--trials", type=int, default=None, help="Number of trials")
+@click.option("-n", "--trials", type=click.IntRange(min=1), default=None, help="Number of trials")
 @click.option(
     "-c", "--config", "cfg_path", type=click.Path(exists=True), help="Config file path"
 )
@@ -716,8 +734,7 @@ def snapshot_update(
     """Run tests and save results as a new snapshot baseline."""
     from agentrial.snapshots import create_snapshot, save_snapshot
 
-    config = load_config(cfg_path)
-    effective_trials = trials or config.trials
+    config = load_config(Path(cfg_path) if cfg_path else None)
 
     test_files = _resolve_test_files(test_path)
     if not test_files:
@@ -727,8 +744,10 @@ def snapshot_update(
     _ensure_cwd_in_path()
     for test_file in test_files:
         console.print(f"\n[bold]Running:[/bold] {test_file}")
-        suite = load_suite(test_file)
-        engine = MultiTrialEngine(trials=effective_trials)
+        suite = load_suite(test_file, config)
+        if trials is not None:
+            suite.trials = trials
+        engine = MultiTrialEngine(trials=suite.trials)
         agent = load_agent(suite.agent)
         suite_result = engine.run_suite(agent, suite)
         snap = create_snapshot(suite_result)
@@ -738,14 +757,17 @@ def snapshot_update(
 
 @snapshot.command("check")
 @click.argument("test_path", type=click.Path(exists=True), required=False)
-@click.option("-n", "--trials", type=int, default=None, help="Number of trials")
+@click.option("-n", "--trials", type=click.IntRange(min=1), default=None, help="Number of trials")
 @click.option(
     "-c", "--config", "cfg_path", type=click.Path(exists=True), help="Config file path"
 )
 def snapshot_check(
     test_path: str | None, trials: int | None, cfg_path: str | None
 ) -> None:
-    """Run tests and compare against existing snapshot."""
+    """Run tests and compare against existing snapshot.
+
+    Exits with 1 if a pass rate fell, and with 2 if a suite has no snapshot.
+    """
     from agentrial.snapshots import (
         compare_with_snapshot,
         find_snapshot,
@@ -753,8 +775,7 @@ def snapshot_check(
         print_snapshot_comparison,
     )
 
-    config = load_config(cfg_path)
-    effective_trials = trials or config.trials
+    config = load_config(Path(cfg_path) if cfg_path else None)
 
     test_files = _resolve_test_files(test_path)
     if not test_files:
@@ -763,10 +784,13 @@ def snapshot_check(
 
     _ensure_cwd_in_path()
     any_regression = False
+    any_missing = False
     for test_file in test_files:
         console.print(f"\n[bold]Running:[/bold] {test_file}")
-        suite = load_suite(test_file)
-        engine = MultiTrialEngine(trials=effective_trials)
+        suite = load_suite(test_file, config)
+        if trials is not None:
+            suite.trials = trials
+        engine = MultiTrialEngine(trials=suite.trials)
         agent = load_agent(suite.agent)
         suite_result = engine.run_suite(agent, suite)
 
@@ -776,6 +800,7 @@ def snapshot_check(
                 f"[yellow]No snapshot found for '{suite.name}'. "
                 f"Run 'agentrial snapshot update' first.[/yellow]"
             )
+            any_missing = True
             continue
 
         snap = load_snapshot(snap_path)
@@ -784,6 +809,8 @@ def snapshot_check(
         if not comparison.overall_passed:
             any_regression = True
 
+    if any_missing:
+        sys.exit(2)
     sys.exit(1 if any_regression else 0)
 
 
@@ -848,7 +875,7 @@ def security_scan(mcp_config: str, output_path: str | None) -> None:
     required=True,
     help="Comma-separated list of model names",
 )
-@click.option("-n", "--trials", type=int, default=None, help="Trials per model")
+@click.option("-n", "--trials", type=click.IntRange(min=1), default=None, help="Trials per model")
 @click.option(
     "-c", "--config", "cfg_path", type=click.Path(exists=True), help="Config file path"
 )
@@ -863,8 +890,7 @@ def pareto_cmd(
     """
     from agentrial.pareto import analyze_from_results, print_pareto
 
-    config = load_config(cfg_path)
-    effective_trials = trials or config.trials
+    config = load_config(Path(cfg_path) if cfg_path else None)
 
     model_list = [m.strip() for m in models.split(",")]
     test_files = _resolve_test_files(test_path)
@@ -874,11 +900,13 @@ def pareto_cmd(
 
     _ensure_cwd_in_path()
     test_file = test_files[0]
-    suite = load_suite(test_file)
+    suite = load_suite(test_file, config)
+    if trials is not None:
+        suite.trials = trials
 
     console.print(
         f"[bold]Pareto analysis:[/bold] {suite.name} with "
-        f"{len(model_list)} models x {effective_trials} trials"
+        f"{len(model_list)} models x {suite.trials} trials"
     )
 
     model_results = {}
@@ -887,14 +915,14 @@ def pareto_cmd(
         # Inject model name into each test case's context
         for case in suite.cases:
             case.input.context["model"] = model_name
-        engine = MultiTrialEngine(trials=effective_trials, show_progress=False)
+        engine = MultiTrialEngine(trials=suite.trials, show_progress=False)
         agent = load_agent(suite.agent)
         result = engine.run_suite(agent, suite)
         model_results[model_name] = {
             "pass_rate": result.overall_pass_rate,
             "mean_cost": result.total_cost / max(len(result.results), 1),
             "mean_latency_ms": result.total_duration_ms / max(len(result.results), 1),
-            "trials": effective_trials,
+            "trials": suite.trials,
         }
 
     pareto_result = analyze_from_results(model_results)
