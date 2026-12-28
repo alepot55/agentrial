@@ -30,7 +30,7 @@ The agent uses raw Anthropic API calls (no frameworks) with Claude 3 Haiku.
 
 ## Key findings
 
-1. **simple-math at 70%** — The model correctly calculates 247*18=4446 every time, but formats the output as "4,446" (with comma) ~30% of the time. The test expects "4446" without comma. This is a real-world formatting variance issue.
+1. **simple-math at 70%** — The model correctly calculates 247*18=4446 every time, but formats the output as "4,446" (with comma) ~30% of the time. The test expects "4446" without comma. This is a real-world formatting variance issue. The answers were not saved: `results_haiku.json` has the failed check of each trial, not the text of the model.
 
 2. **multi-step-calculation at 95%** — Occasional rounding differences in multi-step tax calculations.
 
