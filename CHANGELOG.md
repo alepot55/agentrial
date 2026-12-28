@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The step named as the cause of the failures could change from a run to the next when several
+  actions were equally common ([#14](https://github.com/alepot55/agentrial/pull/14), by [DX39062](https://github.com/DX39062)).
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

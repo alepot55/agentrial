@@ -24,6 +24,7 @@ The data is the public [Terminal-Bench 2.0 leaderboard](https://huggingface.co/d
 
 ## What it does not say
 
+- This is version 2.0 of the benchmark. The current one is [4.1](https://www.tbench.ai/news/terminal-bench-4-1), with 66 tasks, and it was not measured here.
 - The tasks are the same in both runs. How the score would move on other tasks is a different question, and a larger number.
 - The trials of a system were run close in time. A model that its provider changes in the meantime is not in here.
 - 8 of the 75 submissions are left out: 5 do not have 5 trials on each task, 3 have no reward for more than a tenth of their trials. Elsewhere a trial without a reward counts as failed.
