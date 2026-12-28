@@ -250,7 +250,7 @@ class EvalResult:
         latency_ci: Confidence interval for latency.
         mean_tokens: Mean tokens across trials.
         failure_attribution: Which step most likely caused failures.
-        verdict: "passed", "failed" or "inconclusive" against the threshold of
+        verdict: "passed", "failed" or "unsure" against the threshold of
             the suite. None when the test case was run outside a suite.
     """
 
@@ -291,6 +291,6 @@ class SuiteResult:
     passed: bool
 
     @property
-    def inconclusive(self) -> list[EvalResult]:
+    def unsure(self) -> list[EvalResult]:
         """Test cases whose trials are too few to tell if they pass."""
-        return [r for r in self.results if r.verdict == "inconclusive"]
+        return [r for r in self.results if r.verdict == "unsure"]

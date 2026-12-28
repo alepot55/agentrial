@@ -228,7 +228,7 @@ class MultiTrialEngine:
                 )
             if self.until_sure and threshold is not None:
                 verdict = decide_so_far(sum(t.passed for t in trials), len(trials), threshold)
-                if verdict is not Verdict.INCONCLUSIVE:
+                if verdict is not Verdict.UNSURE:
                     break
 
         # Trials that were not needed count as done in the progress bar

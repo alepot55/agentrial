@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 ### Added
 - Each test case gets a verdict from its confidence interval: pass, fail, or unsure when the
   threshold falls inside the interval. For an unsure one the output estimates how many trials
@@ -28,12 +30,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `agentrial compare` uses an exact test over all the test cases, and Fisher's test on each one. It
   called a regression any fall of more than 10 points.
 - The results table fits in 80 columns.
+- The GitHub action installs the version of its own tag, and its comment has the verdict of each test.
+  It installed the latest release.
 
 ### Fixed
 - `trials` in a suite file was ignored on the command line, and `threshold` in `agentrial.yml`
   was ignored everywhere. The order is now command line, suite file, `agentrial.yml`, default.
   A `Suite` built in Python uses its own `trials`, 10 if it does not set them.
 - `snapshot update`, `snapshot check` and `pareto` crashed with `--config`.
+- The `config` input of the GitHub action was ignored.
+- The links and the pictures of the README did not work on PyPI.
 - The Pydantic AI adapter failed on every trial with version 0.6 and later.
 - The smolagents adapter recorded no steps with version 1.21 and later.
 

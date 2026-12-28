@@ -53,13 +53,13 @@ def run(*args: str):
 @pytest.mark.parametrize(
     ("passes", "trials", "threshold", "expected"),
     [
-        (3, 3, 0.8, Verdict.INCONCLUSIVE),
+        (3, 3, 0.8, Verdict.UNSURE),
         (20, 20, 0.8, Verdict.PASSED),
-        (14, 20, 0.8, Verdict.INCONCLUSIVE),
+        (14, 20, 0.8, Verdict.UNSURE),
         (8, 20, 0.8, Verdict.FAILED),
         (0, 5, 0.0, Verdict.PASSED),
         # No number of trials proves a rate of exactly 100 percent
-        (1000, 1000, 1.0, Verdict.INCONCLUSIVE),
+        (1000, 1000, 1.0, Verdict.UNSURE),
         (19, 20, 1.0, Verdict.FAILED),
     ],
 )
@@ -73,8 +73,8 @@ def test_trials_to_decide_is_the_smallest_that_settles(rate: float, threshold: f
     assert n is not None and n > 1
     settled = decide(wilson_confidence_interval(rate * n, n), threshold)
     before = decide(wilson_confidence_interval(rate * (n - 1), n - 1), threshold)
-    assert settled is not Verdict.INCONCLUSIVE
-    assert before is Verdict.INCONCLUSIVE
+    assert settled is not Verdict.UNSURE
+    assert before is Verdict.UNSURE
 
 
 def test_trials_to_decide_gives_up_at_the_threshold() -> None:
@@ -156,7 +156,7 @@ def test_stopping_early_is_rarely_wrong_at_the_threshold(threshold: float) -> No
     for passes in (rng.random((400, 60)) < threshold).cumsum(axis=1):
         for n, k in enumerate(passes, 1):
             verdict = decide_so_far(int(k), n, threshold)
-            if verdict is not Verdict.INCONCLUSIVE:
+            if verdict is not Verdict.UNSURE:
                 wrong[verdict] += 1
                 break
     assert max(wrong.values()) / 400 < 0.05
@@ -164,7 +164,7 @@ def test_stopping_early_is_rarely_wrong_at_the_threshold(threshold: float) -> No
 
 def test_decide_so_far_at_the_ends() -> None:
     assert decide_so_far(0, 1, 0.0) is Verdict.PASSED
-    assert decide_so_far(500, 500, 1.0) is Verdict.INCONCLUSIVE
+    assert decide_so_far(500, 500, 1.0) is Verdict.UNSURE
     assert decide_so_far(499, 500, 1.0) is Verdict.FAILED
     assert decide_so_far(0, 5000, 0.8) is Verdict.FAILED
 
@@ -174,7 +174,7 @@ def test_until_sure_stops_each_case_on_its_own(project: Path) -> None:
     result = run("run", "--until-sure", "-n", "40", "-o", "out.json")
     report = json.loads((project / "out.json").read_text())
     cases = [(len(r["trials"]), r["verdict"]) for r in report["results"]]
-    assert cases == [(20, "passed"), (3, "failed"), (40, "inconclusive")]
+    assert cases == [(20, "passed"), (3, "failed"), (40, "unsure")]
     assert result.exit_code == 1
 
 
