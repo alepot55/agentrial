@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Draw the two figures of the README from the recorded run in examples/benchmark.
+"""Draw the two figures of the README from the recorded run in examples/benchmark,
+and the one of examples/noise_floor from its passes.csv.
 
     pip install agentrial fonttools brotli
     python .github/readme/draw.py Archivo-Variable.woff2
@@ -8,10 +9,12 @@ The intervals come from agentrial's own Wilson function. A README cannot load a 
 text is set as outlines of Archivo (SIL Open Font License, https://github.com/Omnibus-Type/Archivo).
 Each figure comes in light and dark, for a wide and for a narrow column.
 """
+import csv
 import json
 import pathlib
 import sys
 
+import numpy as np
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
@@ -119,9 +122,51 @@ def trials(c, narrow):
     return w, y + 6, out
 
 
+def shift():
+    """chance of each change in tasks passed, from one run to the next with one trial per task
+
+    Exact, averaged over the systems. Of 5 trials with k passes two are drawn, one for each run:
+    a task is lost with chance k (5 - k) / 20, and won with the same.
+    """
+    rows = list(csv.reader((HERE.parents[1] / "examples/noise_floor/passes.csv").open()))[1:]
+    passes = np.array([[int(n) for n in row[1:]] for row in rows]).T
+    total = np.zeros(2 * len(rows) + 1)
+    for system in passes:
+        chance = np.ones(1)
+        for k in system:
+            p = k * (5 - k) / 20
+            chance = np.convolve(chance, [p, 1 - 2 * p, p])
+        total += chance / len(passes)
+    return len(rows), total
+
+
+def noise(c, narrow):
+    """how the score of a system moves between two runs with no change"""
+    size = 18 if narrow else 16
+    w, h, reach = (400, 200, 12) if narrow else (846, 230, 14)
+    tasks, chance = shift()
+    step = w / (2 * reach + 1)
+    top = size * 2.6
+    lower = sum(chance[tasks + d] for d in range(-tasks, 0) if -d / tasks >= 0.02)
+    out = BOLD.set(f"{lower:.0%} of second runs", 0, size, size, c["out"])
+    out += BOLD.set("are 2 points lower or more", 0, size * 2.3, size, c["out"])
+    peak = chance.max()
+    for d in range(-reach, reach + 1):
+        tall = chance[tasks + d] / peak * h
+        x = (d + reach) * step
+        fill = c["out"] if -d / tasks >= 0.02 else c["field"]
+        out += box(x, top + h - tall, step - (2 if narrow else 4), tall, fill)
+    y = top + h + size * 1.3
+    for points in (-10, -5, 0, 5, 10):
+        x = (points / 100 * tasks + reach + 0.5) * step - 1
+        label = "same score" if points == 0 else f"{points:+d}".replace("-", "\u2212")
+        out += SANS.set(label, x, y, size - 1, c["mute"], 0.5)
+    return w, y + size * 0.5, out
+
+
 if __name__ == "__main__":
     SANS, BOLD = Face(500), Face(600)
-    for draw in (cases, trials):
+    for draw in (cases, trials, noise):
         for theme, colours in THEMES.items():
             for size in ("wide", "narrow"):
                 w, h, body = draw(colours, size == "narrow")
