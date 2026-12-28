@@ -9,7 +9,7 @@ agentrial runs each test of an AI agent many times and reports the pass rate wit
   <img src=".github/readme/cases-narrow-light.svg" width="100%" alt="Seven tests of one agent, after 3 trials and after 20. After 3 trials six tests have passed every time, and their intervals run from 44 to 100 percent. After 20 trials the test 247 x 18 has passed 14 times, with an interval from 48 to 85 percent, two tests 19 times and four tests 20 times.">
 </picture></p>
 
-One [recorded run](examples/benchmark) of a small agent on Claude 3 Haiku. Green is the 95 percent interval of the true pass rate, the line is the rate so far. After 3 trials `247 x 18` has passed every time. After 20 it has failed six times: the model wrote 4,446 and the test expected 4446.
+One [recorded run](examples/benchmark) of a small agent on Claude 3 Haiku. Green is the 95 percent interval of the true pass rate, the line is the rate so far. After 3 trials `247 x 18` has passed every time. After 20 it has failed six times: the model wrote 4,446 and the test expected 4446, says the note written with the run. The results file has the failed check, not the answer.
 
 ## Try it without an API key
 
