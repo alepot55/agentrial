@@ -32,6 +32,15 @@ def _import_pydantic_ai() -> Any:
         ) from err
 
 
+def _first_count(usage: Any, *names: str) -> int:
+    """Read the first of these attributes that holds a number."""
+    for name in names:
+        value = getattr(usage, name, None)
+        if isinstance(value, int):
+            return value
+    return 0
+
+
 class PydanticAIAdapter(BaseAdapter):
     """Adapter for Pydantic AI agents.
 
@@ -74,17 +83,19 @@ class PydanticAIAdapter(BaseAdapter):
             )
             duration = (time.time() - start) * 1000
 
-            output_text = str(result.data)
+            # Version 0.6 renamed data to output
+            output_text = str(result.output if hasattr(result, "output") else result.data)
 
             # Extract trajectory from result messages
             self._extract_trajectory(result, recorder)
 
             # Extract token usage
             if hasattr(result, "usage"):
-                usage = result.usage()
+                # A method in the first versions, a property from version 2
+                usage = result.usage() if callable(result.usage) else result.usage
                 recorder.add_token_usage(
-                    prompt_tokens=getattr(usage, "request_tokens", 0),
-                    completion_tokens=getattr(usage, "response_tokens", 0),
+                    prompt_tokens=_first_count(usage, "input_tokens", "request_tokens"),
+                    completion_tokens=_first_count(usage, "output_tokens", "response_tokens"),
                 )
 
             # Extract cost

@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was ignored everywhere. The order is now command line, suite file, `agentrial.yml`, default.
   A `Suite` built in Python uses its own `trials`, 10 if it does not set them.
 - `snapshot update`, `snapshot check` and `pareto` crashed with `--config`.
+- The Pydantic AI adapter failed on every trial with version 0.6 and later.
+- The smolagents adapter recorded no steps with version 1.21 and later.
 
 ## [0.2.0] - 2026-02-06
 

@@ -134,7 +134,7 @@ from agentrial.runner.adapters import wrap_langgraph_agent
 agent = wrap_langgraph_agent(compiled_graph)
 ```
 
-Each adapter was run in December 2026 with agentrial 0.2.0, the version shown and a scripted model.
+Each adapter was run in December 2026 with the version shown and a scripted model.
 
 | Framework | Function, and what it records |
 | --- | --- |
@@ -142,8 +142,8 @@ Each adapter was run in December 2026 with agentrial 0.2.0, the version shown an
 | OpenAI Agents SDK 0.29 | `wrap_openai_agent`: steps and tokens |
 | CrewAI 1.15 | `wrap_crewai_agent`: one step per task, and tokens |
 | AutoGen 0.7 | `wrap_autogen_agent`: one step per message |
-| smolagents 1.26 | `wrap_smolagents_agent`: tokens. Steps too, up to version 1.20 |
-| Pydantic AI 0.5 | `wrap_pydantic_ai_agent`: steps and tokens. It fails with version 0.6 and later |
+| smolagents 1.20 and 1.26 | `wrap_smolagents_agent`: steps and tokens |
+| Pydantic AI 0.5 and 2.84 | `wrap_pydantic_ai_agent`: steps and tokens |
 
 A CrewAI crew keeps counting tokens from one trial to the next, and an AutoGen agent remembers the earlier trials. Build them inside the function:
 
@@ -363,7 +363,7 @@ pytest
 ruff check agentrial tests
 ```
 
-This runs 499 tests. Without the dashboard packages it runs 487 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+This runs 501 tests. Without the dashboard packages it runs 489 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 </details>
 
