@@ -5,6 +5,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from agentrial.metrics.verdict import Verdict, trials_to_decide
 from agentrial.types import EvalResult, SuiteResult
 
 console = Console()
@@ -43,16 +44,28 @@ def get_pass_rate_style(pass_rate: float, threshold: float) -> str:
     return "red"
 
 
-def print_results(suite_result: SuiteResult, verbose: bool = False) -> None:
+VERDICT_LABELS = {
+    Verdict.PASSED.value: ("pass", "green"),
+    Verdict.FAILED.value: ("fail", "red"),
+    Verdict.INCONCLUSIVE.value: ("unsure", "yellow"),
+}
+
+
+def print_results(
+    suite_result: SuiteResult, verbose: bool = False, strict: bool = False
+) -> None:
     """Print suite results to terminal.
 
     Args:
         suite_result: The suite result to print.
         verbose: Whether to print detailed information.
+        strict: Whether inconclusive test cases count as failures.
     """
+    passed = suite_result.passed and not (strict and suite_result.inconclusive)
+
     # Print header
     console.print()
-    status = "[green]PASSED[/green]" if suite_result.passed else "[red]FAILED[/red]"
+    status = "[green]PASSED[/green]" if passed else "[red]FAILED[/red]"
     console.print(
         Panel(
             f"[bold]{suite_result.suite.name}[/bold] - {status}",
@@ -62,21 +75,25 @@ def print_results(suite_result: SuiteResult, verbose: bool = False) -> None:
 
     # Create results table
     table = Table(show_header=True, header_style="bold")
-    table.add_column("Test Case", style="cyan", min_width=30, no_wrap=True)
-    table.add_column("Pass Rate", justify="right", min_width=8)
-    table.add_column("95% CI", justify="right", min_width=15, no_wrap=True)
-    table.add_column("Avg Cost", justify="right", min_width=8)
-    table.add_column("Avg Latency", justify="right", min_width=10)
-    table.add_column("Avg Tokens", justify="right", min_width=8)
+    table.add_column("Test Case", style="cyan", overflow="fold")
+    table.add_column("Pass Rate", justify="right")
+    table.add_column("95% CI", justify="right", no_wrap=True)
+    table.add_column("Verdict", no_wrap=True)
+    table.add_column("Avg Cost", justify="right")
+    table.add_column("Avg Latency", justify="right")
+    table.add_column("Avg Tokens", justify="right")
 
     for result in suite_result.results:
         # Determine style based on pass rate
         style = get_pass_rate_style(result.pass_rate, suite_result.suite.threshold)
 
+        label, label_style = VERDICT_LABELS.get(result.verdict or "", ("-", "dim"))
+
         table.add_row(
             result.test_case.name,
             Text(format_percentage(result.pass_rate), style=style),
             format_ci(result.pass_rate_ci.lower, result.pass_rate_ci.upper),
+            Text(label, style=label_style),
             format_cost(result.mean_cost),
             format_latency(result.mean_latency_ms),
             str(int(result.mean_tokens)),
@@ -86,7 +103,7 @@ def print_results(suite_result: SuiteResult, verbose: bool = False) -> None:
 
     # Print summary
     console.print()
-    summary_style = "green" if suite_result.passed else "red"
+    summary_style = "green" if passed else "red"
     ci_str = format_ci(
         suite_result.overall_pass_rate_ci.lower,
         suite_result.overall_pass_rate_ci.upper
@@ -100,10 +117,36 @@ def print_results(suite_result: SuiteResult, verbose: bool = False) -> None:
     console.print(f"[bold]Total Duration:[/bold] {format_latency(suite_result.total_duration_ms)}")
     console.print()
 
+    _print_inconclusive(suite_result, strict=strict)
+
     # Print failure attribution when there are failures (not just in verbose mode)
     has_failures = any(r.pass_rate < 1.0 for r in suite_result.results)
     if has_failures:
         _print_failure_attribution(suite_result, verbose=verbose)
+
+
+def _print_inconclusive(suite_result: SuiteResult, strict: bool = False) -> None:
+    """Say which test cases need more trials, and about how many."""
+    inconclusive = suite_result.inconclusive
+    if not inconclusive:
+        return
+
+    threshold = suite_result.suite.threshold
+    console.print(
+        f"[yellow]Too few trials to tell if {len(inconclusive)} of "
+        f"{len(suite_result.results)} test cases reach {format_percentage(threshold)}:[/yellow]"
+    )
+    for result in inconclusive:
+        needed = trials_to_decide(result.pass_rate, threshold)
+        advice = (
+            f"about {needed} trials at this pass rate"
+            if needed is not None
+            else "the pass rate is too close to the threshold"
+        )
+        console.print(f"  - {result.test_case.name}: {advice}")
+    if not strict:
+        console.print("[dim]They do not fail the run. With --strict they do.[/dim]")
+    console.print()
 
 
 def _print_failure_attribution(suite_result: SuiteResult, verbose: bool = False) -> None:

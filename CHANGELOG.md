@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Each test case gets a verdict from its confidence interval: pass, fail, or unsure when the
+  threshold falls inside the interval. For an unsure one the output estimates how many trials
+  would settle it. The verdict is also in the JSON report.
+- `agentrial run --strict` fails when a test case is unsure.
+
+### Changed
+- A suite fails when one test case is below the threshold beyond doubt, even if the average of
+  the suite is above it.
+- `agentrial run` exits with 2 when a suite cannot be loaded. It printed an error and exited
+  with 0.
+- `agentrial snapshot check` exits with 2 when a suite has no snapshot. It exited with 0.
+- The results table fits in 80 columns.
+
+### Fixed
+- `trials` in a suite file was ignored on the command line, and `threshold` in `agentrial.yml`
+  was ignored everywhere. The order is now command line, suite file, `agentrial.yml`, default.
+  A `Suite` built in Python uses its own `trials`, 10 if it does not set them.
+- `snapshot update`, `snapshot check` and `pareto` crashed with `--config`.
+
 ## [0.2.0] - 2026-02-06
 
 ### Added

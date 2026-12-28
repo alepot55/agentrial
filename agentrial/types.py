@@ -250,6 +250,8 @@ class EvalResult:
         latency_ci: Confidence interval for latency.
         mean_tokens: Mean tokens across trials.
         failure_attribution: Which step most likely caused failures.
+        verdict: "passed", "failed" or "inconclusive" against the threshold of
+            the suite. None when the test case was run outside a suite.
     """
 
     test_case: TestCase
@@ -262,6 +264,7 @@ class EvalResult:
     latency_ci: ConfidenceInterval
     mean_tokens: float
     failure_attribution: dict[str, Any] | None = None
+    verdict: str | None = None
 
 
 @dataclass
@@ -275,7 +278,8 @@ class SuiteResult:
         overall_pass_rate_ci: Confidence interval for overall pass rate.
         total_cost: Total cost of all trials.
         total_duration_ms: Total time taken.
-        passed: Whether the suite passed (overall_pass_rate >= threshold).
+        passed: Whether the overall pass rate reached the threshold and no test
+            case is below it beyond doubt.
     """
 
     suite: Suite
@@ -285,3 +289,8 @@ class SuiteResult:
     total_cost: float
     total_duration_ms: float
     passed: bool
+
+    @property
+    def inconclusive(self) -> list[EvalResult]:
+        """Test cases whose trials are too few to tell if they pass."""
+        return [r for r in self.results if r.verdict == "inconclusive"]

@@ -46,6 +46,7 @@ def export_json(suite_result: SuiteResult) -> dict[str, Any]:
         },
         "summary": {
             "passed": suite_result.passed,
+            "inconclusive": len(suite_result.inconclusive),
             "overall_pass_rate": suite_result.overall_pass_rate,
             "overall_pass_rate_ci": {
                 "lower": suite_result.overall_pass_rate_ci.lower,
@@ -66,6 +67,7 @@ def _export_eval_result(result: EvalResult) -> dict[str, Any]:
             "name": result.test_case.name,
             "tags": result.test_case.tags,
         },
+        "verdict": result.verdict,
         "pass_rate": result.pass_rate,
         "pass_rate_ci": {
             "lower": result.pass_rate_ci.lower,

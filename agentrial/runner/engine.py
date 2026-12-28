@@ -15,6 +15,7 @@ from agentrial.metrics.statistical import (
     wilson_confidence_interval,
 )
 from agentrial.metrics.trajectory import attribute_failures
+from agentrial.metrics.verdict import Verdict, decide
 from agentrial.types import (
     AgentInput,
     AgentOutput,
@@ -310,7 +311,13 @@ class MultiTrialEngine:
         overall_pass_rate = total_passed / total_trials if total_trials > 0 else 0.0
         overall_ci = wilson_confidence_interval(total_passed, total_trials)
 
-        passed = overall_pass_rate >= suite.threshold
+        for result in results:
+            result.verdict = decide(result.pass_rate_ci, suite.threshold).value
+
+        # A failing test case must not hide behind the average of the others
+        passed = overall_pass_rate >= suite.threshold and not any(
+            r.verdict == Verdict.FAILED.value for r in results
+        )
 
         return SuiteResult(
             suite=suite,
