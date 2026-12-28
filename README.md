@@ -156,6 +156,47 @@ For any other agent fill in the `AgentOutput` yourself, with `metadata=AgentMeta
 
 </details>
 
+## Compare two runs of another tool
+
+`agentrial compare` takes the result files of two runs and says if the difference is more than noise. It runs no agent and needs no API key.
+
+```bash
+agentrial compare new.json --baseline old.json
+```
+
+```
+2 test cases in both runs, 40 trials before and 40 now
+
+No change beyond noise: average pass rate 100.0% to 87.5% (-12.5 points, p 0.056)
+With these trials a drop shows from about 15.0 points. A smaller one can be there and stay unseen.
+```
+
+This is a promptfoo export of two tests, each repeated 20 times. The exit code is 0 here, 1 when the new run is worse, 2 when the files cannot be compared.
+
+| Tool | File |
+| --- | --- |
+| Inspect | the log, `.json` or `.eval`. For `.eval` the `inspect-ai` package has to be installed |
+| promptfoo | `promptfoo eval --repeat 5 --no-cache -o run.json` |
+| pytest, and what runs on it | `pytest --junitxml=run.xml`, with `--count 5` if pytest-repeat is there |
+| agentrial | `agentrial run -o run.json` |
+| anything else | a CSV with the columns `case` and `passed`, one row per trial |
+
+Several files on one side are added together: `agentrial compare new-1.xml new-2.xml -b old-1.xml -b old-2.xml`.
+
+<details>
+<summary>How it decides</summary>
+<br>
+
+Each test is compared with itself. If nothing changed, its passes fall on either run by chance, so their number in the new run is hypergeometric. The p-value comes from the exact distribution of the sum over all the tests. With one test this is Fisher's exact test, with one trial per test McNemar's. It needs no repetitions, but every test must be in both runs: the others are left out, and counted.
+
+Single tests are checked too, with Fisher's exact test and the Benjamini-Hochberg correction. The run is worse if the total or a single test is.
+
+In 1,500 simulated pairs of runs with no difference, 7 tests of 20 trials each, it called the new one worse in 1.9 percent. With every pass rate 10 points lower it found the drop in half of them.
+
+The result is about these tests. It does not say how the agent does on others.
+
+</details>
+
 ## Pass, fail or unsure
 
 The table gives each test a verdict, read from its interval:
@@ -255,7 +296,7 @@ The repository is also an action, `alepot55/agentrial@v0.2.0`, which posts the t
 | `init` | Writes the sample agent, its tests and `agentrial.yml` |
 | `run [path]` | Runs the file given, or every `test_*.yml` here and in `tests/`. Exits with 1 below the threshold, with 2 if a suite does not load |
 | `snapshot update`, `snapshot check` | Saves a baseline, or compares with it. `check` exits with 2 if there is no baseline |
-| `compare new.json -b old.json` | Exits with 1 if a test lost more than 10 points of pass rate. This is a fixed rule with no statistical test |
+| `compare new.json -b old.json` | Tells a regression from noise, on the results of agentrial or of another tool. Options: `--scorer` and `--pass-score` for Inspect, `--alpha` |
 | `baseline results.json` | Copies a report to `baseline.json` |
 | `ars results.json` | One score from 0 to 100: pass rate 40, consistency between tests 20, and 10 each for cost, latency, steps and recovery. Recovery counts the tests with both passes and failures, so a run with no failure gets at most 90 |
 | `pareto --models a,b` | Runs the first suite once per name and shows which ones no other beats on both cost and pass rate. Your agent must read the name from `input.context["model"]` |
@@ -322,7 +363,7 @@ pytest
 ruff check agentrial tests
 ```
 
-This runs 474 tests. Without the dashboard packages it runs 462 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+This runs 499 tests. Without the dashboard packages it runs 487 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 </details>
 

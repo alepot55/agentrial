@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   threshold falls inside the interval. For an unsure one the output estimates how many trials
   would settle it. The verdict is also in the JSON report.
 - `agentrial run --strict` fails when a test case is unsure.
+- `agentrial compare` reads the results of other tools: Inspect logs, promptfoo exports, JUnit XML
+  and CSV files. It also says the smallest drop that the trials could have shown.
 
 ### Changed
 - A suite fails when one test case is below the threshold beyond doubt, even if the average of
@@ -19,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `agentrial run` exits with 2 when a suite cannot be loaded. It printed an error and exited
   with 0.
 - `agentrial snapshot check` exits with 2 when a suite has no snapshot. It exited with 0.
+- `agentrial compare` uses an exact test over all the test cases, and Fisher's test on each one. It
+  called a regression any fall of more than 10 points.
 - The results table fits in 80 columns.
 
 ### Fixed
