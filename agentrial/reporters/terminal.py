@@ -79,9 +79,10 @@ def print_results(
     table.add_column("Pass Rate", justify="right")
     table.add_column("95% CI", justify="right", no_wrap=True)
     table.add_column("Verdict", no_wrap=True)
-    table.add_column("Avg Cost", justify="right")
-    table.add_column("Avg Latency", justify="right")
-    table.add_column("Avg Tokens", justify="right")
+    table.add_column("Trials", justify="right")
+    table.add_column("Cost", justify="right")
+    table.add_column("Latency", justify="right")
+    table.add_column("Tokens", justify="right")
 
     for result in suite_result.results:
         # Determine style based on pass rate
@@ -94,6 +95,7 @@ def print_results(
             Text(format_percentage(result.pass_rate), style=style),
             format_ci(result.pass_rate_ci.lower, result.pass_rate_ci.upper),
             Text(label, style=label_style),
+            str(len(result.trials)),
             format_cost(result.mean_cost),
             format_latency(result.mean_latency_ms),
             str(int(result.mean_tokens)),

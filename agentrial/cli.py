@@ -79,6 +79,11 @@ def main(ctx: click.Context, verbose: bool) -> None:
     help="Minimum pass rate threshold (overrides suite and config)",
 )
 @click.option(
+    "--until-sure",
+    is_flag=True,
+    help="Stop each test case once its verdict is sure. --trials is then the limit",
+)
+@click.option(
     "--strict",
     is_flag=True,
     help="Fail when the trials are too few to tell if a test case passes",
@@ -124,6 +129,7 @@ def run(
     config_path: str | None,
     trials: int | None,
     threshold: float | None,
+    until_sure: bool,
     strict: bool,
     output_path: str | None,
     json_output: bool,
@@ -142,6 +148,8 @@ def run(
         agentrial run tests/test_flight_search.yml
 
         agentrial run --trials 20 --threshold 0.9
+
+        agentrial run --until-sure --trials 100
 
         agentrial run -o results.json
 
@@ -221,7 +229,9 @@ def run(
 
         # Create engine and run
         # Disable progress bar for JSON output to avoid interfering with stdout
-        engine = MultiTrialEngine(trials=suite.trials, show_progress=not json_output)
+        engine = MultiTrialEngine(
+            trials=suite.trials, show_progress=not json_output, until_sure=until_sure
+        )
 
         # Ensure cwd is in path for agent imports
         _ensure_cwd_in_path()

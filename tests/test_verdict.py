@@ -1,13 +1,15 @@
 """Tests for verdicts, exit codes and where trials and threshold come from."""
 
+import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 from click.testing import CliRunner
 
 from agentrial.cli import main
 from agentrial.metrics.statistical import wilson_confidence_interval
-from agentrial.metrics.verdict import Verdict, decide, trials_to_decide
+from agentrial.metrics.verdict import Verdict, decide, decide_so_far, trials_to_decide
 
 AGENT = """
 from collections import Counter
@@ -145,3 +147,40 @@ def test_snapshot_check_without_snapshot_is_an_error(project: Path) -> None:
     assert run("snapshot", "check").exit_code == 2
     assert run("snapshot", "update", "-c", "other.yml").exit_code == 0
     assert run("snapshot", "check", "-c", "other.yml").exit_code == 0
+
+
+@pytest.mark.parametrize("threshold", [0.5, 0.8, 0.9])
+def test_stopping_early_is_rarely_wrong_at_the_threshold(threshold: float) -> None:
+    rng = np.random.default_rng(0)
+    wrong = {Verdict.PASSED: 0, Verdict.FAILED: 0}
+    for passes in (rng.random((400, 60)) < threshold).cumsum(axis=1):
+        for n, k in enumerate(passes, 1):
+            verdict = decide_so_far(int(k), n, threshold)
+            if verdict is not Verdict.INCONCLUSIVE:
+                wrong[verdict] += 1
+                break
+    assert max(wrong.values()) / 400 < 0.05
+
+
+def test_decide_so_far_at_the_ends() -> None:
+    assert decide_so_far(0, 1, 0.0) is Verdict.PASSED
+    assert decide_so_far(500, 500, 1.0) is Verdict.INCONCLUSIVE
+    assert decide_so_far(499, 500, 1.0) is Verdict.FAILED
+    assert decide_so_far(0, 5000, 0.8) is Verdict.FAILED
+
+
+def test_until_sure_stops_each_case_on_its_own(project: Path) -> None:
+    write_suite(project, "P", "F", "PPPPF", head="threshold: 0.8")
+    result = run("run", "--until-sure", "-n", "40", "-o", "out.json")
+    report = json.loads((project / "out.json").read_text())
+    cases = [(len(r["trials"]), r["verdict"]) for r in report["results"]]
+    assert cases == [(20, "passed"), (3, "failed"), (40, "inconclusive")]
+    assert result.exit_code == 1
+
+
+def test_until_sure_ignores_the_average(project: Path) -> None:
+    # The unsure case has most of the trials and brings the average to 79 percent
+    write_suite(project, "P", "PPPF", head="threshold: 0.8")
+    result = run("run", "--until-sure", "-n", "100")
+    assert result.exit_code == 0, result.output
+    assert run("run", "--until-sure", "-n", "100", "--strict").exit_code == 1
