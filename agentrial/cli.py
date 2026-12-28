@@ -8,11 +8,11 @@ from pathlib import Path
 import click
 import yaml
 from rich.console import Console
+from rich.markup import escape
 
 from agentrial import __version__
 from agentrial.config import discover_test_files, load_config, load_suite
 from agentrial.reporters.json_report import (
-    compare_reports,
     export_json,
     load_json_report,
     save_json_report,
@@ -341,57 +341,68 @@ def run(
 
 
 @main.command()
-@click.argument("current_path", type=click.Path(exists=True))
+@click.argument("current_paths", type=click.Path(exists=True), nargs=-1, required=True)
 @click.option(
     "-b",
     "--baseline",
-    "baseline_path",
+    "baseline_paths",
     type=click.Path(exists=True),
     required=True,
-    help="Path to baseline JSON report",
+    multiple=True,
+    help="Results to compare with. Repeat it to add the trials of several files",
 )
-@click.pass_context
+@click.option("--scorer", help="Scorer to read, for Inspect logs with more than one")
+@click.option(
+    "--pass-score",
+    type=float,
+    default=1.0,
+    show_default=True,
+    help="Lowest numeric score that counts as a pass, for Inspect logs",
+)
+@click.option(
+    "--alpha",
+    type=click.FloatRange(0, 1, min_open=True, max_open=True),
+    default=0.05,
+    show_default=True,
+    help="Significance level",
+)
 def compare(
-    ctx: click.Context,
-    current_path: str,
-    baseline_path: str,
+    current_paths: tuple[str, ...],
+    baseline_paths: tuple[str, ...],
+    scorer: str | None,
+    pass_score: float,
+    alpha: float,
 ) -> None:
-    """Compare current results against a baseline.
+    """Tell a regression from noise, given the results of two runs.
 
-    Detects statistically significant regressions in pass rate.
+    Reads agentrial reports, Inspect logs, promptfoo JSON exports, JUnit XML
+    and CSV files with the columns case and passed. Several files on one side
+    are one run.
+
+    Exit codes: 0 if nothing got worse beyond chance, 1 if something did, 2 if
+    the files cannot be compared.
 
     Examples:
 
         agentrial compare results.json --baseline baseline.json
+
+        agentrial compare new-1.xml new-2.xml -b old-1.xml -b old-2.xml
     """
-    current = load_json_report(current_path)
-    baseline = load_json_report(baseline_path)
+    from agentrial.comparison import compare_runs
+    from agentrial.importers import load_counts
+    from agentrial.reporters.comparison_report import print_run_comparison
 
-    comparison = compare_reports(current, baseline)
+    try:
+        new = load_counts(current_paths, scorer, pass_score)
+        old = load_counts(baseline_paths, scorer, pass_score)
+        comparison = compare_runs(new, old, alpha)
+    except (ValueError, KeyError, TypeError) as e:
+        # KeyError and TypeError: the right format, with a part missing
+        console.print(f"[red]Cannot compare:[/red] {escape(str(e))}", soft_wrap=True)
+        sys.exit(2)
 
-    # Print comparison
-    console.print(f"\n[bold]Comparison: {current_path} vs {baseline_path}[/bold]")
-    console.print(f"Overall delta: {comparison['overall_delta']:+.1%}")
-
-    if comparison["current_passed"] and not comparison["baseline_passed"]:
-        console.print("[green]Status improved from FAIL to PASS[/green]")
-    elif not comparison["current_passed"] and comparison["baseline_passed"]:
-        console.print("[red]Status regressed from PASS to FAIL[/red]")
-
-    # Check for regressions
-    regressions = [c for c in comparison["comparisons"] if c["status"] == "regression"]
-    if regressions:
-        console.print(f"\n[red]Found {len(regressions)} regression(s):[/red]")
-        for r in regressions:
-            msg = (
-                f"  - {r['test_case']}: {r['baseline_pass_rate']:.1%} -> "
-                f"{r['current_pass_rate']:.1%} ({r['delta']:+.1%})"
-            )
-            console.print(msg)
-        sys.exit(1)
-
-    console.print("[green]No regressions detected.[/green]")
-    sys.exit(0)
+    print_run_comparison(comparison, new, old, console)
+    sys.exit(1 if comparison.regression else 0)
 
 
 @main.command()
