@@ -81,7 +81,7 @@ use 'tool_call:search'.
 ['4446'] (8x)
 ```
 
-The analysis compares the steps of the runs that passed with those of the runs that failed, with Fisher's exact test at each step. It names a step only if the difference survives the Benjamini-Hochberg correction. The command exits with 1 when the pass rate is below `threshold`.
+The analysis compares the steps of the runs that passed with those of the runs that failed, using Fisher's exact test. With three or more actions at a step, it tests each action against the rest and applies a Bonferroni correction within that step. It names a step only if the difference survives the Benjamini-Hochberg correction across steps. The command exits with 1 when the pass rate is below `threshold`.
 
 <details>
 <summary>Every check a test can make</summary>

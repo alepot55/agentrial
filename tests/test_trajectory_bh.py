@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import random
+from itertools import permutations
+
+import pytest
 
 from agentrial.metrics.trajectory import attribute_failures
 from agentrial.types import (
@@ -130,3 +133,39 @@ class TestBHCorrectionInAttribution:
         step5 = divergences[5]
         assert step5["significant"] is True
         assert step5["p_value"] < 0.05
+
+    def test_tied_action_counts_do_not_depend_on_tool_names(self) -> None:
+        # All three actions occur 20 times overall. Only one is shared equally.
+        for shared, good, bad in permutations(["search", "calculate", "lookup"]):
+            trials = [
+                _make_trial(passed, [action], i)
+                for passed, specific in [(True, good), (False, bad)]
+                for i, action in enumerate([shared] * 10 + [specific] * 20)
+            ]
+            result = attribute_failures(trials)
+            assert result["most_likely_step"] == 0
+            assert result["step_divergences"][0]["significant"]
+
+    def test_multiple_actions_account_for_within_step_comparisons(self) -> None:
+        # 5/10 vs 0/10 gives p = 0.0325. Two actions are complementary
+        # (one test), but three distinct contrasts need a correction.
+        trials = []
+        for passed, specific in [(True, "a"), (False, "b")]:
+            for i in range(10):
+                two_actions = "a" if passed and i < 5 else "b"
+                three_actions = "shared" if i < 5 else specific
+                trials.append(_make_trial(passed, [two_actions, three_actions], len(trials)))
+        binary, multi = attribute_failures(trials)["step_divergences"]
+        assert binary["raw_p_value"] == pytest.approx(0.03250774)
+        assert multi["raw_p_value"] == pytest.approx(0.09752322)
+        assert not multi["significant"]
+
+    def test_shared_mode_does_not_hide_a_divergence_in_other_actions(self) -> None:
+        trials = []
+        for passed, specific in [(True, "calculate"), (False, "search")]:
+            for action in ["lookup"] * 20 + [specific] * 10:
+                trials.append(_make_trial(passed, [action], len(trials)))
+
+        result = attribute_failures(trials)
+        assert result["most_likely_step"] == 0
+        assert "Both groups most often use 'tool_call:lookup'" in result["recommendation"]
