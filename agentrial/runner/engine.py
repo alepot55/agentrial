@@ -4,6 +4,7 @@ import importlib
 import logging
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Protocol
 
 from rich.progress import BarColumn, Progress, TaskProgressColumn, TextColumn, TimeElapsedColumn
@@ -79,7 +80,8 @@ class MultiTrialEngine:
 
         Args:
             trials: Number of trials per test case.
-            parallel: Number of parallel workers (not implemented in MVP).
+            parallel: How many trials of a test case run at once, in threads.
+                The agent must not keep anything from a trial to the next.
             show_progress: Whether to show progress bars during execution.
             until_sure: Stop each test case as soon as its verdict is certain
                 enough. ``trials`` is then the most it can run.
@@ -191,6 +193,47 @@ class MultiTrialEngine:
             tokens=output.metadata.total_tokens,
         )
 
+    def _run_trials(
+        self, agent: Callable[[AgentInput], AgentOutput], test_case: TestCase, indices: range
+    ) -> list[TrialResult]:
+        """Run some trials, ``parallel`` at a time, and return them in order."""
+        done: dict[int, TrialResult] = {}
+
+        def finished(trial: TrialResult) -> None:
+            done[trial.trial_index] = trial
+            self._show_trial_done(test_case, indices.start + len(done))
+
+        if self.parallel == 1:
+            for i in indices:
+                finished(self.run_single_trial(agent, test_case, i))
+        else:
+            with ThreadPoolExecutor(self.parallel) as pool:
+                running = [
+                    pool.submit(self.run_single_trial, agent, test_case, i) for i in indices
+                ]
+                try:
+                    for future in as_completed(running):
+                        finished(future.result())
+                except BaseException:
+                    # Ctrl-C must not start the trials that are still waiting
+                    pool.shutdown(cancel_futures=True)
+                    raise
+        return [done[i] for i in indices]
+
+    def _show_trial_done(self, test_case: TestCase, count: int) -> None:
+        if self._progress is None or self._current_task_id is None:
+            return
+        # Format: [test 3/10] test-name trial 5/10
+        test_progress = (
+            f"[test {self._current_test_index}/{self._total_tests}]"
+            if self._total_tests > 0 else ""
+        )
+        self._progress.update(
+            self._current_task_id,
+            advance=1,
+            description=f"{test_progress} {test_case.name} trial {count}/{self.trials}",
+        )
+
     def run_test_case(
         self,
         agent: Callable[[AgentInput], AgentOutput],
@@ -210,22 +253,11 @@ class MultiTrialEngine:
         trials: list[TrialResult] = []
         verdict: Verdict | None = None
 
-        for i in range(self.trials):
-            logger.debug("Running trial %d/%d for %s", i + 1, self.trials, test_case.name)
-            trial = self.run_single_trial(agent, test_case, i)
-            trials.append(trial)
-            # Update progress bar if active
-            if self._progress is not None and self._current_task_id is not None:
-                # Format: [test 3/10] test-name trial 5/10
-                test_progress = (
-                    f"[test {self._current_test_index}/{self._total_tests}]"
-                    if self._total_tests > 0 else ""
-                )
-                self._progress.update(
-                    self._current_task_id,
-                    advance=1,
-                    description=f"{test_progress} {test_case.name} trial {i + 1}/{self.trials}",
-                )
+        # To stop early, look at the results after each batch
+        batch = self.parallel if self.until_sure and threshold is not None else self.trials
+        for start in range(0, self.trials, batch):
+            indices = range(start, min(start + batch, self.trials))
+            trials.extend(self._run_trials(agent, test_case, indices))
             if self.until_sure and threshold is not None:
                 verdict = decide_so_far(sum(t.passed for t in trials), len(trials), threshold)
                 if verdict is not Verdict.UNSURE:

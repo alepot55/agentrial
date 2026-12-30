@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from agentrial.metrics.statistical import wilson_confidence_interval
 from agentrial.types import EvalResult, SuiteResult
 
 
@@ -125,6 +126,56 @@ def save_json_report(suite_result: SuiteResult, path: Path | str) -> None:
 
     with open(path, "w") as f:
         json.dump(data, f, indent=2)
+
+
+def export_all(suite_results: list[SuiteResult]) -> dict[str, Any]:
+    """Export one or more suites as a single report.
+
+    With several, the name of each test case starts with its suite, and the
+    summary is about all the trials.
+
+    Args:
+        suite_results: The results of each suite.
+
+    Returns:
+        A report in the format of ``export_json``.
+    """
+    if len(suite_results) == 1:
+        return export_json(suite_results[0])
+
+    reports = [export_json(s) for s in suite_results]
+    results = []
+    for report in reports:
+        name = report["suite"]["name"]
+        for result in report["results"]:
+            result["suite"] = name
+            result["test_case"]["name"] = f"{name}/{result['test_case']['name']}"
+            results.append(result)
+
+    trials = [t for s in suite_results for r in s.results for t in r.trials]
+    passes = sum(t.passed for t in trials)
+    interval = wilson_confidence_interval(passes, len(trials))
+    summaries = [r["summary"] for r in reports]
+    return {
+        **reports[0],
+        "suite": {
+            key: ", ".join(dict.fromkeys(str(r["suite"][key]) for r in reports))
+            for key in reports[0]["suite"]
+        },
+        "summary": {
+            "passed": all(s["passed"] for s in summaries),
+            "unsure": sum(s["unsure"] for s in summaries),
+            "overall_pass_rate": passes / len(trials) if trials else 0.0,
+            "overall_pass_rate_ci": {
+                "lower": interval.lower,
+                "upper": interval.upper,
+                "confidence_level": interval.confidence_level,
+            },
+            "total_cost": sum(s["total_cost"] for s in summaries),
+            "total_duration_ms": sum(s["total_duration_ms"] for s in summaries),
+        },
+        "results": results,
+    }
 
 
 def load_json_report(path: Path | str) -> dict[str, Any]:

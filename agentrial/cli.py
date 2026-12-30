@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -14,9 +15,8 @@ from rich.markup import escape
 from agentrial import __version__
 from agentrial.config import discover_test_files, load_config, load_suite
 from agentrial.reporters.json_report import (
-    export_json,
+    export_all,
     load_json_report,
-    save_json_report,
 )
 from agentrial.reporters.terminal import print_results
 from agentrial.runner.engine import MultiTrialEngine, load_agent
@@ -74,6 +74,12 @@ def main(ctx: click.Context, verbose: bool) -> None:
     help="Number of trials per test case (overrides suite and config)",
 )
 @click.option(
+    "-j",
+    "--parallel",
+    type=click.IntRange(min=1),
+    help="Trials of a test case that run at once, in threads  [default: 1]",
+)
+@click.option(
     "-t",
     "--threshold",
     type=float,
@@ -129,6 +135,7 @@ def run(
     test_path: str | None,
     config_path: str | None,
     trials: int | None,
+    parallel: int | None,
     threshold: float | None,
     until_sure: bool,
     strict: bool,
@@ -231,7 +238,10 @@ def run(
         # Create engine and run
         # Disable progress bar for JSON output to avoid interfering with stdout
         engine = MultiTrialEngine(
-            trials=suite.trials, show_progress=not json_output, until_sure=until_sure
+            trials=suite.trials,
+            parallel=parallel or config.parallel,
+            show_progress=not json_output,
+            until_sure=until_sure,
         )
 
         # Ensure cwd is in path for agent imports
@@ -266,11 +276,7 @@ def run(
             total_passed = False
 
         # Print results
-        if json_output:
-            import json
-
-            print(json.dumps(export_json(suite_result), indent=2))
-        else:
+        if not json_output:
             print_results(suite_result, verbose=verbose, strict=strict)
 
         # Show flame graph if requested
@@ -336,9 +342,12 @@ def run(
                 if not comparison.overall_passed:
                     total_passed = False
 
-        # Save JSON report if requested
+    if all_results and (json_output or output_path):
+        report = json.dumps(export_all(all_results), indent=2)
+        if json_output:
+            print(report)
         if output_path:
-            save_json_report(suite_result, output_path)
+            Path(output_path).write_text(report)
             console.print(f"[dim]Report saved to {output_path}[/dim]")
 
     if not_run:
@@ -414,6 +423,110 @@ def compare(
 
     print_run_comparison(comparison, new, old, console)
     sys.exit(1 if comparison.regression else 0)
+
+
+@main.command("gate")
+@click.argument("run_paths", type=click.Path(exists=True), nargs=-1, required=True)
+@click.option(
+    "-b",
+    "--baseline",
+    "baseline_paths",
+    type=click.Path(exists=True),
+    required=True,
+    multiple=True,
+    help="Results of the unchanged agent. Repeat it for every run of it",
+)
+@click.option(
+    "--budget",
+    type=click.IntRange(min=1),
+    required=True,
+    help="The most runs of the change you will make. Choose it first and keep it",
+)
+@click.option(
+    "--group-by",
+    help="Regular expression that finds the group in the name of a case, such as '^[^/]+'",
+)
+@click.option("--json", "as_json", is_flag=True, help="Print the decision as JSON")
+@click.option("--scorer", help="Scorer to read, for Inspect logs with more than one")
+@click.option(
+    "--pass-score",
+    type=float,
+    default=1.0,
+    show_default=True,
+    help="Lowest numeric score that counts as a pass, for Inspect and Harbor",
+)
+@click.option(
+    "--alpha",
+    type=click.FloatRange(0, 1, min_open=True, max_open=True),
+    default=0.05,
+    show_default=True,
+    help="How often a change that does nothing may be blocked",
+)
+def gate_cmd(
+    run_paths: tuple[str, ...],
+    baseline_paths: tuple[str, ...],
+    budget: int,
+    group_by: str | None,
+    as_json: bool,
+    scorer: str | None,
+    pass_score: float,
+    alpha: float,
+) -> None:
+    """Block a change, let it go, or ask for one more run.
+
+    Each file of RUN_PATHS is one run of the changed agent, in the order they
+    were made. Call it after every run, with all the files so far. It looks
+    for a drop in all the cases together and in each group of them. It reads
+    the same files as compare.
+
+    Exit codes: 0 if there is no sign of a drop, 1 if something got worse, 2
+    if the files cannot be compared, 3 if it takes one more run.
+
+    Examples:
+
+        agentrial gate new-*.json -b old.json --budget 10
+
+        agentrial gate new-*.csv -b old.csv --budget 10 --group-by '^[^/]+'
+    """
+    from agentrial.gate import Decision, gate
+    from agentrial.importers import load_counts
+    from agentrial.reporters.gate_report import gate_report_json, print_gate
+
+    try:
+        pattern = re.compile(group_by) if group_by else None
+        baseline = load_counts(baseline_paths, scorer, pass_score)
+        runs = [load_counts([p], scorer, pass_score) for p in _in_order(run_paths)]
+
+        def group_of(case: str) -> str | None:
+            if pattern is None:
+                return baseline.groups.get(case)
+            match = pattern.search(case)
+            return match and match[1 if pattern.groups else 0]
+
+        result = gate(runs, baseline, budget, group_of, alpha)
+    except re.error as e:
+        console.print(f"[red]Cannot read --group-by:[/red] {escape(str(e))}", soft_wrap=True)
+        sys.exit(2)
+    except (ValueError, KeyError, TypeError) as e:
+        console.print(f"[red]Cannot compare:[/red] {escape(str(e))}", soft_wrap=True)
+        sys.exit(2)
+
+    if as_json:
+        click.echo(gate_report_json(result))
+    else:
+        print_gate(result, console)
+    sys.exit({Decision.NO_SIGN: 0, Decision.WORSE: 1, Decision.RUN_AGAIN: 3}[result.decision])
+
+
+def _in_order(paths: tuple[str, ...]) -> list[str]:
+    """Put run-10 after run-9 when a shell pattern listed the files by letter."""
+    if list(paths) != sorted(paths):
+        return list(paths)  # the order was chosen
+
+    def by_number(path: str) -> list[str | int]:
+        return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", path)]
+
+    return sorted(paths, key=by_number)
 
 
 @main.command()
@@ -824,7 +937,7 @@ def snapshot_update(
         suite = load_suite(test_file, config)
         if trials is not None:
             suite.trials = trials
-        engine = MultiTrialEngine(trials=suite.trials)
+        engine = MultiTrialEngine(trials=suite.trials, parallel=config.parallel)
         agent = load_agent(suite.agent)
         suite_result = engine.run_suite(agent, suite)
         snap = create_snapshot(suite_result)
@@ -867,7 +980,7 @@ def snapshot_check(
         suite = load_suite(test_file, config)
         if trials is not None:
             suite.trials = trials
-        engine = MultiTrialEngine(trials=suite.trials)
+        engine = MultiTrialEngine(trials=suite.trials, parallel=config.parallel)
         agent = load_agent(suite.agent)
         suite_result = engine.run_suite(agent, suite)
 
@@ -992,7 +1105,9 @@ def pareto_cmd(
         # Inject model name into each test case's context
         for case in suite.cases:
             case.input.context["model"] = model_name
-        engine = MultiTrialEngine(trials=suite.trials, show_progress=False)
+        engine = MultiTrialEngine(
+            trials=suite.trials, parallel=config.parallel, show_progress=False
+        )
         agent = load_agent(suite.agent)
         result = engine.run_suite(agent, suite)
         model_results[model_name] = {
