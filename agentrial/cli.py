@@ -1,5 +1,6 @@
 """Agentrial CLI - Statistical evaluation for AI agents."""
 
+import json
 import logging
 import os
 import sys
@@ -413,6 +414,61 @@ def compare(
 
     print_run_comparison(comparison, new, old, console)
     sys.exit(1 if comparison.regression else 0)
+
+
+@main.command()
+@click.argument("paths", type=click.Path(exists=True), nargs=-1, required=True)
+@click.option(
+    "-b",
+    "--baseline",
+    type=click.Choice(["without_skill", "old_skill"]),
+    help="What to compare with, if there are runs of both",
+)
+@click.option("--strict", is_flag=True, help="Exit with 1 unless the skill helps beyond doubt")
+@click.option("--json", "as_json", is_flag=True, help="Print the verdict as JSON")
+@click.option(
+    "--alpha",
+    type=click.FloatRange(0, 1, min_open=True, max_open=True),
+    default=0.05,
+    show_default=True,
+    help="Significance level",
+)
+def skill(
+    paths: tuple[str, ...], baseline: str | None, strict: bool, as_json: bool, alpha: float
+) -> None:
+    """Say if a skill helps, or if the difference is luck.
+
+    PATHS is what Anthropic's skill-creator or agent-skills-eval leaves: a
+    benchmark.json, the folder of an iteration, or a workspace with several
+    iterations, of which the last is read. The runs of several paths are added
+    together. It runs nothing.
+
+    Exit codes: 0, or 1 if the skill makes it worse, or 2 if there is nothing
+    to compare. With --strict also 1 if it cannot tell.
+
+    Examples:
+
+        agentrial skill my-skill-workspace/
+
+        agentrial skill benchmark.json --json
+    """
+    from agentrial.reporters.skill_report import print_skill_effect, skill_report_json
+    from agentrial.skill_effect import Effect, judge_skill
+    from agentrial.skill_results import load_skill_results
+
+    try:
+        results = load_skill_results(paths, baseline)
+    except (ValueError, OSError) as e:
+        console.print(f"[red]Cannot compare:[/red] {escape(str(e))}", soft_wrap=True)
+        sys.exit(2)
+
+    effect = judge_skill(results, alpha)
+    if as_json:
+        click.echo(json.dumps(skill_report_json(effect, results), indent=2))
+    else:
+        print_skill_effect(effect, results, console)
+    failing = {Effect.HURTS, Effect.UNSURE} if strict else {Effect.HURTS}
+    sys.exit(1 if effect.effect in failing else 0)
 
 
 @main.command()

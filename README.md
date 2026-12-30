@@ -1,6 +1,6 @@
 # agentrial
 
-agentrial runs each test of an AI agent many times and reports the pass rate with its 95 percent confidence interval. It also takes two runs you already have, from Inspect, promptfoo, Harbor or pytest, and [says if a drop is real or noise](#compare-two-runs-of-another-tool).
+agentrial runs each test of an AI agent many times and reports the pass rate with its 95 percent confidence interval. It also takes two runs you already have, from Inspect, promptfoo, Harbor or pytest, and [says if a drop is real or noise](#compare-two-runs-of-another-tool). And it says [if a skill helps](#does-your-skill-help), from the benchmark of Anthropic's skill-creator.
 
 <p><picture>
   <source media="(min-width: 1100px) and (prefers-color-scheme: dark)" srcset=".github/readme/cases-wide-dark.svg">
@@ -156,6 +156,44 @@ For any other agent fill in the `AgentOutput` yourself, with `metadata=AgentMeta
 
 </details>
 
+## Does your skill help?
+
+Anthropic's skill-creator tries a skill with and without it and reports two averages. `agentrial skill` reads the same folder and says if the difference is more than luck. It runs no agent and needs no API key.
+
+```bash
+agentrial skill my-skill-workspace/
+```
+
+```
+3 test cases, 9 runs of without_skill and 9 of with_skill
+Read from my-skill-workspace/iteration-1
+
+Cannot tell yet: assertions passed 64% to 82% (+18 points, p 0.121)
+A skill that does nothing moves the score this much, up or down, 12% of the time. If it is
+real, about 7 runs of each case on each side would show it. More cases do the same.
+Tokens per run: 3,973 to 5,293 (+33%, p <0.001)
+```
+
+The scores in this example are made up. Below these lines it prints the runs of each case, and the assertions that gave the same result every time.
+
+Take a skill that does nothing and test it the usual way, 3 cases and 3 runs on each side. One time in five it looks at least 10 points better, on the public trials of SkillsBench. `agentrial skill` calls it helpful less than 1 time in 100. [How it was measured](examples/skill_luck).
+
+When it cannot tell, it says how many runs would. Give it the new ones together with the old: `agentrial skill first/ second/`. It also reads the folders of agent-skills-eval. With `--strict` the exit code is 0 only if the skill helps.
+
+To let your coding agent do it, copy [the skill](skills/agentrial/SKILL.md) into its skills folder:
+
+```bash
+mkdir -p ~/.claude/skills/agentrial
+curl -o ~/.claude/skills/agentrial/SKILL.md https://raw.githubusercontent.com/alepot55/agentrial/main/skills/agentrial/SKILL.md
+```
+
+<details>
+<summary>How it works</summary>
+
+The assertions of one run stand or fall together, so the unit is the run. If the skill does nothing, the runs of a test case could have been dealt to the two sides in any other way. The p-value is the share of all the ways to deal them, over all the cases, that give a difference at least as large. It is counted exactly. With 3 runs on each side one case is never enough, whatever the scores: it takes at least two.
+
+</details>
+
 ## Compare two runs of another tool
 
 `agentrial compare` takes the result files of two runs and says if the difference is more than noise. It runs no agent and needs no API key.
@@ -290,7 +328,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-The repository is also an action, `alepot55/agentrial@v0.3.1`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
+The repository is also an action, `alepot55/agentrial@v0.4.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
 
 </details>
 
@@ -298,7 +336,7 @@ The repository is also an action, `alepot55/agentrial@v0.3.1`, which posts the t
 
 - **Cost is often 0.** Of the adapters above only LangGraph reported it, and only with Anthropic models. Where it is 0, `max_cost` never fails.
 - **Trials run one at a time**, and `-o` keeps only the last suite when there are several.
-- **Version 0.3.1 is an alpha.**
+- **Version 0.4.0 is an alpha.**
 
 ## Reference
 
@@ -311,6 +349,7 @@ The repository is also an action, `alepot55/agentrial@v0.3.1`, which posts the t
 | `init` | Writes the sample agent, its tests and `agentrial.yml` |
 | `run [path]` | Runs the file given, or every `test_*.yml` here and in `tests/`. Exits with 1 below the threshold, with 2 if a suite does not load |
 | `snapshot update`, `snapshot check` | Saves a baseline, or compares with it. `check` exits with 2 if there is no baseline |
+| `skill workspace/` | Says if a skill helps, from the results of skill-creator or agent-skills-eval. Options: `--strict`, `--json`, `--baseline` for a benchmark with both `without_skill` and `old_skill`, `--alpha` |
 | `compare new.json -b old.json` | Tells a regression from noise, on the results of agentrial or of another tool. Options: `--scorer` for Inspect, `--pass-score` for Inspect and Harbor, `--alpha` |
 | `baseline results.json` | Copies a report to `baseline.json` |
 | `ars results.json` | One score from 0 to 100: pass rate 40, consistency between tests 20, and 10 each for cost, latency, steps and recovery. Recovery counts the tests with both passes and failures, so a run with no failure gets at most 90 |
@@ -379,7 +418,7 @@ pytest
 ruff check agentrial tests
 ```
 
-This runs 527 tests. Without the dashboard packages it runs 500 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+This runs 552 tests. Without the dashboard packages it runs 525 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 </details>
 
