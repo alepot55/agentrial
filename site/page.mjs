@@ -1,3 +1,4 @@
+import { Rain } from "./rain.mjs";
 import { permutationTest } from "./verdict.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -24,48 +25,49 @@ function shape(tag, attributes, text) {
   return node;
 }
 
-// Columns over an axis of points. Each has { points, value, lucky }, where `lucky` is the dark part.
-function drawColumns(svg, columns, { edge, mine, label }) {
-  const width = Math.max(300, Math.round(svg.getBoundingClientRect().width) || 700);
-  const height = width < 500 ? 230 : 290;
-  const top = mine === undefined ? 24 : 34;
+// The axis of a figure in points, and where things stand on it
+function axis(svg, edge, top) {
+  const width = Math.max(260, Math.round(svg.getBoundingClientRect().width) || 700);
+  const height = width < 500 ? 240 : 300;
   const floor = height - 46;
-  const x = (points) => width / 2 + (points / edge) * (width / 2 - 24);
-  const sorted = [...columns].sort((a, b) => a.points - b.points);
-  const gaps = sorted.slice(1).map((c, i) => x(c.points) - x(sorted[i].points));
-  const bar = Math.max(1.5, Math.min(46, (Math.min(...gaps, 60) || 46) * 0.82));
-  const most = Math.max(...columns.map((c) => c.value));
+  const x = (points) => width / 2 + (points / edge) * (width / 2 - 12);
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-  svg.setAttribute("aria-label", label);
-  const nodes = [];
-  for (const { points, value, lucky } of sorted) {
-    const tall = (part) => (part / most) * (floor - top);
-    nodes.push(
-      shape("rect", { class: "rest", x: x(points) - bar / 2, width: bar, y: floor - tall(value), height: tall(value) }),
-      shape("rect", { class: "lucky", x: x(points) - bar / 2, width: bar, y: floor - tall(lucky), height: tall(lucky) }),
-    );
-  }
-  nodes.push(shape("line", { x1: 0, x2: width, y1: floor + 0.5, y2: floor + 0.5 }));
-  const step = [5, 10, 20, 25, 50].find((s) => (2 * edge) / s <= (width < 500 ? 6 : 10)) ?? 50;
+  const nodes = [shape("line", { x1: 0, x2: width, y1: floor + 0.5, y2: floor + 0.5 })];
+  const step = [5, 10, 20, 25, 50].find((s) => (2 * edge) / s <= (width < 500 ? 7 : 10)) ?? 50;
   for (let at = -Math.floor(edge / step) * step; at <= edge; at += step)
     nodes.push(shape("text", { x: x(at), y: floor + 19, "text-anchor": "middle" }, signed(at)));
   nodes.push(shape("text", { x: 0, y: height - 4 }, "Worse with the skill"));
   nodes.push(shape("text", { x: width, y: height - 4, "text-anchor": "end" }, "Better, in points"));
-  if (mine !== undefined) {
-    const at = x(mine);
-    const side = at > width - 90 ? "end" : at < 90 ? "start" : "middle";
-    nodes.push(
-      shape("line", { class: "mine", x1: at, x2: at, y1: 22, y2: floor }),
-      shape("text", { class: "mine", x: at, y: 14, "text-anchor": side }, `This test, ${signed(mine)}`),
+  svg.replaceChildren(...nodes);
+  return { width, height, top, floor, x };
+}
+
+// Columns of { points, value, lucky }, where `lucky` is the dark part, and a line at `mine`
+function drawColumns(svg, columns, { edge, mine, label }) {
+  const { width, top, floor, x } = axis(svg, edge, 34);
+  const sorted = [...columns].sort((a, b) => a.points - b.points);
+  const gaps = sorted.slice(1).map((c, i) => x(c.points) - x(sorted[i].points));
+  const bar = Math.max(1.5, Math.min(46, (Math.min(...gaps, 60) || 46) * 0.82));
+  const most = Math.max(...columns.map((c) => c.value));
+  svg.setAttribute("aria-label", label);
+  for (const { points, value, lucky } of sorted) {
+    const tall = (part) => (part / most) * (floor - top);
+    svg.append(
+      shape("rect", { class: "rest", x: x(points) - bar / 2, width: bar, y: floor - tall(value), height: tall(value) }),
+      shape("rect", { class: "lucky", x: x(points) - bar / 2, width: bar, y: floor - tall(lucky), height: tall(lucky) }),
     );
   }
-  svg.replaceChildren(...nodes);
+  const at = x(mine);
+  const side = at > width - 90 ? "end" : at < 90 ? "start" : "middle";
+  svg.append(
+    shape("line", { class: "mine", x1: at, x2: at, y1: 22, y2: floor }),
+    shape("text", { class: "mine", x: at, y: 14, "text-anchor": side }, `This test, ${signed(mine)}`),
+  );
 }
 
 // A skill that does nothing
 
 const pools = await (await fetch("runs.json")).json();
-const tests = { all: 0, better: 0, helpful: 0, columns: new Map() };
 
 function pick(list, count) {
   const left = [...list];
@@ -79,17 +81,14 @@ function testOnce() {
     return { name, sides: [draw(), draw()] };
   });
   const points = 100 * mean(cases.map(({ sides: [a, b] }) => mean(b) - mean(a)));
-  const better = points >= 10 - 1e-9;
-  tests.all++;
-  tests.better += better;
-  tests.helpful += points > 0 && permutationTest(cases.map((c) => c.sides)) < 0.05;
-  // One run of the nine is 11 points: a column for each
-  const at = Math.round(points / (100 / 9)) * (100 / 9);
-  const column = tests.columns.get(at) ?? { points: at, value: 0, lucky: 0 };
-  column.value++;
-  column.lucky += better;
-  tests.columns.set(at, column);
-  return { cases, points };
+  return {
+    cases,
+    points,
+    // One run of the nine is 11 points: a column for each
+    column: Math.round(points / (100 / 9)) * (100 / 9),
+    better: points >= 10 - 1e-9,
+    helpful: points > 0 && permutationTest(cases.map((c) => c.sides)) < 0.05,
+  };
 }
 
 function squares(scores) {
@@ -107,42 +106,59 @@ function squares(scores) {
   return row;
 }
 
-function drawTests() {
-  const { all, better, helpful, columns } = tests;
-  drawColumns($("tests"), [...columns.values()], {
-    edge: 60,
-    label: `${plural(all, "test", "tests")} of a skill that does nothing, by how much better it looked. ${better} at least 10 points better.`,
-  });
-  $("tally").textContent =
-    `${plural(all, "test", "tests")}. In ${strong()}, at least 10 points better: ${better}, or ${percent(better / all)}. ` +
-    `Called helpful by agentrial: ${helpful}.`;
-}
-
 function showTest({ cases, points }) {
   $("points").textContent = `${signed(points)} points`;
   const cells = [element("span", "Passed in green", "note"), element("span", "Without", "note"), element("span", "With", "note")];
   for (const { name, sides } of cases) cells.push(element("span", name, "name"), ...sides.map(squares));
   $("runs").replaceChildren(...cells);
-  drawTests();
 }
 
-let running = 0;
-function testMany(count) {
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const mine = ++running;
-  let left = count;
-  const next = () => {
-    if (mine !== running) return;
-    let last;
-    for (let i = 0; i < (still ? count : 2) && left > 0; i++, left--) last = testOnce();
-    showTest(last);
-    if (left > 0) requestAnimationFrame(next);
-  };
-  next();
+function tally({ all, better, helpful }) {
+  if (!all) return "";
+  return (
+    `${plural(all, "test", "tests")}. In ${strong()}, at least 10 points better: ${better}, or ${percent(better / all)}. ` +
+    `Called helpful by agentrial: ${helpful}.`
+  );
 }
-$("once").addEventListener("click", () => testMany(1));
-$("many").addEventListener("click", () => testMany(100));
-testMany(100);
+
+// Wide enough for the luckiest test so far
+let edge = 72;
+let stage;
+function drawStage() {
+  const { x, ...rest } = axis($("tests"), edge, 8);
+  stage = { ...rest, x, bar: Math.floor(Math.min(46, (x(100 / 9) - x(0)) * 0.86)) };
+}
+
+let shown = null;
+let shownAt = 0;
+const rain = new Rain($("rain"), () => stage, (landed, last, done) => {
+  $("tally").textContent = tally(landed) || "\u00a0";
+  // In a run of many a test stays up long enough to be read as one
+  const now = performance.now();
+  if (last && last !== shown && (done || now - shownAt > 140)) {
+    showTest(last);
+    shown = last;
+    shownAt = now;
+  }
+  if (done) {
+    $("tests").setAttribute("aria-label", `A skill that does nothing, by how much better it looked. ${tally(landed)}`);
+    $("said").textContent = tally(landed);
+  }
+});
+
+function test(count) {
+  const added = Array.from({ length: count }, testOnce);
+  const widest = Math.max(edge, ...added.map((t) => Math.abs(t.points) + 6));
+  if (widest > edge) {
+    edge = widest;
+    drawStage();
+  }
+  rain.add(added);
+}
+drawStage();
+$("once").addEventListener("click", () => test(1));
+$("many").addEventListener("click", () => test(100));
+test(100);
 
 // A skill of the reader
 
@@ -255,12 +271,13 @@ for (const type of ["dragover", "dragleave", "drop"])
   });
 showExample();
 
-night.addEventListener("change", drawTests);
+night.addEventListener("change", () => rain.start());
 
 let width = innerWidth;
 addEventListener("resize", () => {
   if (innerWidth === width) return;
   width = innerWidth;
-  drawTests();
+  drawStage();
+  rain.resize();
   redraw();
 });
