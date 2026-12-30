@@ -18,26 +18,57 @@ Usage:
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from ipaddress import ip_address
 from typing import Any
+from urllib.parse import urlsplit
 
 from agentrial.dashboard.models import CaseRunResult
 from agentrial.dashboard.store import DashboardStore
 
 
+def refusal(host: str, origin: str | None, allowed_hosts: Iterable[str] = ()) -> str | None:
+    """Say why a request must be refused, or None if it can go on.
+
+    The dashboard has no login, so a website open in the same browser must not reach it.
+
+    Args:
+        host: The Host header.
+        origin: The Origin header. Browsers send it from other sites, and on every write.
+        allowed_hosts: Names the dashboard answers to, besides localhost and IP addresses.
+    """
+    try:
+        name = urlsplit(f"//{host}").hostname or ""
+        site = None if origin is None else urlsplit(origin).netloc.lower()
+    except ValueError:
+        return "Malformed Host or Origin"
+    if name != "localhost" and name not in {h.lower() for h in allowed_hosts}:
+        # A site can point its own name at this computer, but not an IP address.
+        try:
+            ip_address(name)
+        except ValueError:
+            return "Host not allowed. Start the dashboard with --allowed-host to add it"
+    if site is not None and site != host.lower():
+        return "Requests from other sites are not allowed"
+    return None
+
+
 def create_app(
     data_dir: str | None = None,
+    allowed_hosts: Iterable[str] = (),
 ) -> Any:
     """Create the FastAPI application.
 
     Args:
         data_dir: Optional directory for persistent storage.
+        allowed_hosts: Names the dashboard answers to, besides localhost and IP addresses.
 
     Returns:
         FastAPI application instance.
     """
     try:
-        from fastapi import FastAPI, HTTPException
-        from fastapi.middleware.cors import CORSMiddleware
+        from fastapi import FastAPI, HTTPException, Request
+        from fastapi.responses import JSONResponse
     except ImportError as err:
         raise ImportError(
             "FastAPI is not installed. Install it with: "
@@ -51,14 +82,16 @@ def create_app(
         version="0.1.0",
     )
 
-    # CORS for frontend
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    allowed_hosts = tuple(allowed_hosts)
+
+    async def refuse_other_sites(request: Request, call_next: Any) -> Any:
+        headers = request.headers
+        reason = refusal(headers.get("host", ""), headers.get("origin"), allowed_hosts)
+        if reason:
+            return JSONResponse({"detail": reason}, status_code=403)
+        return await call_next(request)
+
+    app.middleware("http")(refuse_other_sites)
 
     store = DashboardStore(data_dir=data_dir)
 
