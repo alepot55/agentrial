@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 ### Added
 - `agentrial skill` says if a skill helps, hurts, or cannot be told from luck. It reads the results of
   Anthropic's skill-creator and of agent-skills-eval, and also judges the tokens and the time. When
   it cannot tell, it estimates how many runs would.
 - `skills/agentrial`: a skill that makes a coding agent check its benchmarks before calling them an
   improvement.
+- `site`: a page that gives the same verdict in the browser, from a `benchmark.json`.
 - `examples/skill_luck`: how often a skill that does nothing looks better, on the public trials of
   SkillsBench.
 

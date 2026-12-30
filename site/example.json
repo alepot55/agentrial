@@ -1,0 +1,241 @@
+{
+ "metadata": {
+  "skill_name": "example, made-up scores"
+ },
+ "runs": [
+  {
+   "eval_id": 1,
+   "eval_name": "fill-form",
+   "configuration": "with_skill",
+   "run_number": 1,
+   "result": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0,
+    "tokens": 5240
+   }
+  },
+  {
+   "eval_id": 1,
+   "eval_name": "fill-form",
+   "configuration": "with_skill",
+   "run_number": 2,
+   "result": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0,
+    "tokens": 5610
+   }
+  },
+  {
+   "eval_id": 1,
+   "eval_name": "fill-form",
+   "configuration": "with_skill",
+   "run_number": 3,
+   "result": {
+    "passed": 4,
+    "failed": 1,
+    "total": 5,
+    "pass_rate": 0.8,
+    "tokens": 5030
+   }
+  },
+  {
+   "eval_id": 1,
+   "eval_name": "fill-form",
+   "configuration": "without_skill",
+   "run_number": 1,
+   "result": {
+    "passed": 3,
+    "failed": 2,
+    "total": 5,
+    "pass_rate": 0.6,
+    "tokens": 3810
+   }
+  },
+  {
+   "eval_id": 1,
+   "eval_name": "fill-form",
+   "configuration": "without_skill",
+   "run_number": 2,
+   "result": {
+    "passed": 4,
+    "failed": 1,
+    "total": 5,
+    "pass_rate": 0.8,
+    "tokens": 4120
+   }
+  },
+  {
+   "eval_id": 1,
+   "eval_name": "fill-form",
+   "configuration": "without_skill",
+   "run_number": 3,
+   "result": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0,
+    "tokens": 3990
+   }
+  },
+  {
+   "eval_id": 2,
+   "eval_name": "merge-pages",
+   "configuration": "with_skill",
+   "run_number": 1,
+   "result": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0,
+    "tokens": 5240
+   }
+  },
+  {
+   "eval_id": 2,
+   "eval_name": "merge-pages",
+   "configuration": "with_skill",
+   "run_number": 2,
+   "result": {
+    "passed": 3,
+    "failed": 2,
+    "total": 5,
+    "pass_rate": 0.6,
+    "tokens": 5610
+   }
+  },
+  {
+   "eval_id": 2,
+   "eval_name": "merge-pages",
+   "configuration": "with_skill",
+   "run_number": 3,
+   "result": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0,
+    "tokens": 5030
+   }
+  },
+  {
+   "eval_id": 2,
+   "eval_name": "merge-pages",
+   "configuration": "without_skill",
+   "run_number": 1,
+   "result": {
+    "passed": 4,
+    "failed": 1,
+    "total": 5,
+    "pass_rate": 0.8,
+    "tokens": 3810
+   }
+  },
+  {
+   "eval_id": 2,
+   "eval_name": "merge-pages",
+   "configuration": "without_skill",
+   "run_number": 2,
+   "result": {
+    "passed": 2,
+    "failed": 3,
+    "total": 5,
+    "pass_rate": 0.4,
+    "tokens": 4120
+   }
+  },
+  {
+   "eval_id": 2,
+   "eval_name": "merge-pages",
+   "configuration": "without_skill",
+   "run_number": 3,
+   "result": {
+    "passed": 4,
+    "failed": 1,
+    "total": 5,
+    "pass_rate": 0.8,
+    "tokens": 3990
+   }
+  },
+  {
+   "eval_id": 3,
+   "eval_name": "extract-table",
+   "configuration": "with_skill",
+   "run_number": 1,
+   "result": {
+    "passed": 3,
+    "failed": 2,
+    "total": 5,
+    "pass_rate": 0.6,
+    "tokens": 5240
+   }
+  },
+  {
+   "eval_id": 3,
+   "eval_name": "extract-table",
+   "configuration": "with_skill",
+   "run_number": 2,
+   "result": {
+    "passed": 4,
+    "failed": 1,
+    "total": 5,
+    "pass_rate": 0.8,
+    "tokens": 5610
+   }
+  },
+  {
+   "eval_id": 3,
+   "eval_name": "extract-table",
+   "configuration": "with_skill",
+   "run_number": 3,
+   "result": {
+    "passed": 3,
+    "failed": 2,
+    "total": 5,
+    "pass_rate": 0.6,
+    "tokens": 5030
+   }
+  },
+  {
+   "eval_id": 3,
+   "eval_name": "extract-table",
+   "configuration": "without_skill",
+   "run_number": 1,
+   "result": {
+    "passed": 2,
+    "failed": 3,
+    "total": 5,
+    "pass_rate": 0.4,
+    "tokens": 3810
+   }
+  },
+  {
+   "eval_id": 3,
+   "eval_name": "extract-table",
+   "configuration": "without_skill",
+   "run_number": 2,
+   "result": {
+    "passed": 4,
+    "failed": 1,
+    "total": 5,
+    "pass_rate": 0.8,
+    "tokens": 4120
+   }
+  },
+  {
+   "eval_id": 3,
+   "eval_name": "extract-table",
+   "configuration": "without_skill",
+   "run_number": 3,
+   "result": {
+    "passed": 1,
+    "failed": 4,
+    "total": 5,
+    "pass_rate": 0.2,
+    "tokens": 3990
+   }
+  }
+ ]
+}

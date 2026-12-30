@@ -34,8 +34,8 @@ Then report:
 - `idle_assertions`: assertions with the same result in every run. Propose harder ones.
 - `left_out`: runs or cases that were not counted, if there are any.
 
-Do not add runs, look, and stop as soon as it says `helps`: that finds an effect where there is
-none. Decide the number first, then run them all.
+Adding runs once, up to the number it gives, is fine. Do not add a few, look, and repeat until it
+says `helps`: that finds an effect where there is none.
 
 ## Two runs of an eval
 

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does your skill help, or was it luck?</title>
+<meta name="description" content="Drop the benchmark.json of skill-creator and read if the skill helps. The file stays in your browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:">
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light dark; --paper: #fff; --ink: #111; --soft: #666; --line: #d4d4d4; --out: #0a7d3c; --bad: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --paper: #111; --ink: #eee; --soft: #a0a0a0; --line: #3a3a3a; --out: #4cc27d; --bad: #ff8a80; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 1rem; text-wrap: balance; }
+p { margin: 0 0 1rem; }
+a { color: inherit; }
+.soft { color: var(--soft); }
+#drop { display: block; border: 1px solid var(--line); padding: 2rem 1.25rem; margin: 2rem 0 .75rem; cursor: pointer; }
+#drop.over, #drop:hover, #drop:focus-within { border-color: var(--ink); }
+#drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: .5rem 0; text-decoration: underline; cursor: pointer; }
+#result { border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 2rem; }
+h2 { font-size: 1.7rem; line-height: 1.15; margin: 0 0 .5rem; }
+.helps { color: var(--out); } .hurts, .error { color: var(--bad); }
+.wide { overflow-x: auto; margin: 1.5rem 0; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .5rem 1rem .5rem 0; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: top; }
+thead th { color: var(--soft); font-size: .9rem; }
+code { font-family: ui-monospace, monospace; font-size: .92em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Does your skill help, or was it luck?</h1>
+<p>Test a skill that does nothing on 3 cases, 3 runs with it and 3 without. One time in five it looks at least 10 points better. <a href="https://github.com/alepot55/agentrial/tree/main/examples/skill_luck">Measured on public runs</a>.</p>
+<label id="drop"><input type="file" accept=".json,application/json"><strong>Choose a benchmark.json, or drop it here</strong><br><span class="soft">The file Anthropic's skill-creator writes. It stays in your browser.</span></label>
+<button id="example" type="button">Try it on made-up scores</button>
+<section id="result" aria-live="polite" hidden></section>
+<p class="soft" style="margin-top:2rem">The same verdict as <code>agentrial skill</code>, which also reads the folders of runs. It deals the runs of each case to the two sides in every possible way, and counts how many give a difference this large. <a href="https://github.com/alepot55/agentrial">Code on GitHub</a>.</p>
+</main>
+<script type="module" src="page.mjs"></script>
+</body>
+</html>
