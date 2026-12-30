@@ -4,43 +4,79 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Does your skill help, or was it luck?</title>
-<meta name="description" content="Drop the benchmark.json of skill-creator and read if the skill helps. The file stays in your browser.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:">
-<link rel="icon" href="data:,">
-<style>
-:root { color-scheme: light dark; --paper: #fff; --ink: #111; --soft: #666; --line: #d4d4d4; --out: #0a7d3c; --bad: #b3261e; }
-@media (prefers-color-scheme: dark) { :root { --paper: #111; --ink: #eee; --soft: #a0a0a0; --line: #3a3a3a; --out: #4cc27d; --bad: #ff8a80; } }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
-main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
-h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 1rem; text-wrap: balance; }
-p { margin: 0 0 1rem; }
-a { color: inherit; }
-.soft { color: var(--soft); }
-#drop { display: block; border: 1px solid var(--line); padding: 2rem 1.25rem; margin: 2rem 0 .75rem; cursor: pointer; }
-#drop.over, #drop:hover, #drop:focus-within { border-color: var(--ink); }
-#drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-#drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: .5rem 0; text-decoration: underline; cursor: pointer; }
-#result { border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 2rem; }
-h2 { font-size: 1.7rem; line-height: 1.15; margin: 0 0 .5rem; }
-.helps { color: var(--out); } .hurts, .error { color: var(--bad); }
-.wide { overflow-x: auto; margin: 1.5rem 0; }
-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: .5rem 1rem .5rem 0; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: top; }
-thead th { color: var(--soft); font-size: .9rem; }
-code { font-family: ui-monospace, monospace; font-size: .92em; }
-</style>
+<meta name="description" content="Test a skill that does nothing, on real runs, and see how often it looks better. Then drop your own benchmark.json and read if your skill helps.">
+<meta property="og:title" content="Does your skill help, or was it luck?">
+<meta property="og:description" content="Test a skill that does nothing, on real runs, and see how often it looks better.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://alepot55.github.io/agentrial/">
+<meta property="og:image" content="https://alepot55.github.io/agentrial/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://alepot55.github.io/agentrial/">
+<meta name="theme-color" content="#eef1ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-<h1>Does your skill help, or was it luck?</h1>
-<p>Test a skill that does nothing on 3 cases, 3 runs with it and 3 without. One time in five it looks at least 10 points better. <a href="https://github.com/alepot55/agentrial/tree/main/examples/skill_luck">Measured on public runs</a>.</p>
-<label id="drop"><input type="file" accept=".json,application/json"><strong>Choose a benchmark.json, or drop it here</strong><br><span class="soft">The file Anthropic's skill-creator writes. It stays in your browser.</span></label>
-<button id="example" type="button">Try it on made-up scores</button>
-<section id="result" aria-live="polite" hidden></section>
-<p class="soft" style="margin-top:2rem">The same verdict as <code>agentrial skill</code>, which also reads the folders of runs. It deals the runs of each case to the two sides in every possible way, and counts how many give a difference this large. <a href="https://github.com/alepot55/agentrial">Code on GitHub</a>.</p>
+
+<section class="grid" aria-labelledby="title">
+  <div class="words">
+    <h1 id="title">Does your skill help, or was it luck?</h1>
+    <p>Here is a skill for an AI agent that does nothing. It is tested the usual way: 3 cases, 3 runs without it and 3 with it.</p>
+    <p>The runs are real, from <a href="https://github.com/alepot55/agentrial/tree/main/examples/skill_luck">SkillsBench</a>. For each case both sides are drawn from the same three, so only luck tells them apart.</p>
+    <div class="buttons">
+      <button id="once" class="main" type="button">Test it again</button>
+      <button id="many" type="button">Test it 100 more times</button>
+    </div>
+  </div>
+  <div class="sheet">
+    <div class="test">
+      <div>
+        <p class="note">The last test</p>
+        <p class="big" id="points">&nbsp;</p>
+      </div>
+      <div class="runs" id="runs"></div>
+    </div>
+    <figure>
+      <svg id="tests" class="chart" role="img"></svg>
+      <figcaption id="tally" aria-live="polite"></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="grid" aria-labelledby="yours">
+  <div class="words">
+    <h2 id="yours">Now a skill of yours</h2>
+    <p>Anthropic's skill-creator tests a skill with and without it and writes a <code>benchmark.json</code> with two averages. Drop it here to read if the difference is more than luck.</p>
+    <label id="drop"><input type="file" accept=".json,application/json"><strong>Choose a benchmark.json</strong><span class="note">It stays in your browser</span></label>
+    <button id="example" type="button" hidden>Back to the example</button>
+  </div>
+  <div class="sheet" id="result" aria-live="polite"></div>
+</section>
+
+<section class="grid" aria-labelledby="how">
+  <div class="words"><h2 id="how">How it decides</h2></div>
+  <div class="prose">
+    <p>If a skill does nothing, the runs of a case could have gone to either side. So it deals them in every possible way and counts how often the difference is at least as large as yours. Under 5 percent it says that the skill helps, or hurts. A skill that does nothing gets that by luck too, at most 5 times in 100.</p>
+    <p>Few runs rarely settle it. On the same benchmark the real skills gave MiniMax M3 24 points more, and 3 cases with 3 runs a side were enough to see it 19 times in 100. When it cannot tell, it says how many runs would.</p>
+    <p>It judges only the score your assertions give, on the cases you chose.</p>
+  </div>
+</section>
+
+<section class="grid" aria-labelledby="terminal">
+  <div class="words"><h2 id="terminal">From the terminal, or by your agent</h2></div>
+  <div class="prose">
+    <p>The same verdict on the folder of runs, with the assertions that never change. It runs no agent and needs no API key.</p>
+    <pre><code>uvx agentrial skill my-skill-workspace/</code></pre>
+    <p>There is also <a href="https://github.com/alepot55/agentrial/blob/main/skills/agentrial/SKILL.md">a skill</a> that makes a coding agent check before it calls something an improvement. The code is <a href="https://github.com/alepot55/agentrial">on GitHub</a>, MIT license.</p>
+  </div>
+</section>
+
 </main>
+<noscript><p class="noscript">This page needs JavaScript. The command does the same: uvx agentrial skill my-skill-workspace/</p></noscript>
 <script type="module" src="page.mjs"></script>
 </body>
 </html>
