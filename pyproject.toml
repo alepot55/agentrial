@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentrial"
-version = "0.3.0"
+version = "0.3.1"
 description = "Runs each test of an AI agent many times, and tells a real regression from noise. Reads the results of Inspect, promptfoo, Harbor and pytest."
 dynamic = ["readme"]
 license = "MIT"

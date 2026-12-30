@@ -290,7 +290,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-The repository is also an action, `alepot55/agentrial@v0.3.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
+The repository is also an action, `alepot55/agentrial@v0.3.1`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
 
 </details>
 
@@ -298,7 +298,7 @@ The repository is also an action, `alepot55/agentrial@v0.3.0`, which posts the t
 
 - **Cost is often 0.** Of the adapters above only LangGraph reported it, and only with Anthropic models. Where it is 0, `max_cost` never fails.
 - **Trials run one at a time**, and `-o` keeps only the last suite when there are several.
-- **Version 0.3.0 is an alpha.**
+- **Version 0.3.1 is an alpha.**
 
 ## Reference
 
@@ -320,7 +320,7 @@ The repository is also an action, `alepot55/agentrial@v0.3.0`, which posts the t
 | `monitor --baseline s.json` | Prints the settings of the drift detectors. They run from Python, one observation at a time |
 | `publish`, `verify` | Saves a result with a checksum in `~/.agentrial/registry`, and checks it. The suite is stored as `unknown`, so verify with `--suite-name unknown` |
 | `packs list` | Lists the test packs installed as Python entry points |
-| `dashboard` | Serves a JSON API on port 8080, documented at `/docs`. Needs `pip install "agentrial[dashboard]"` |
+| `dashboard` | Serves a JSON API on port 8080, documented at `/docs`. It has no login, and refuses requests from other websites. It answers to `localhost` and to IP addresses, other names go in `--allowed-host`. Needs `pip install "agentrial[dashboard]"` |
 | `config` | Prints the configuration in use |
 
 | Option of `run` | What it does |
@@ -379,7 +379,7 @@ pytest
 ruff check agentrial tests
 ```
 
-This runs 509 tests. Without the dashboard packages it runs 497 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+This runs 527 tests. Without the dashboard packages it runs 500 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 </details>
 

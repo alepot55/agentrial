@@ -9,14 +9,51 @@ httpx = pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from agentrial.dashboard.app import create_app  # noqa: E402
+from agentrial.dashboard.app import create_app, refusal  # noqa: E402
 
 
 @pytest.fixture
 def client() -> TestClient:
     """Create a test client for the dashboard app."""
     app = create_app()
-    return TestClient(app)
+    return TestClient(app, base_url="http://localhost:8080")
+
+
+class TestOtherSites:
+    """A website open in the same browser must not reach the dashboard."""
+
+    @pytest.mark.parametrize(
+        ("host", "origin", "allowed"),
+        [
+            ("localhost:8080", None, True),
+            ("127.0.0.1:8080", "http://127.0.0.1:8080", True),
+            ("[::1]:8080", "http://[::1]:8080", True),
+            ("192.168.1.5:8080", None, True),
+            ("evals.example", "https://evals.example", True),
+            ("127.0.0.1:8080", "https://evil.example", False),
+            ("127.0.0.1:8080", "http://127.0.0.1:3000", False),
+            ("127.0.0.1:8080", "null", False),
+            # evil.example made to resolve to 127.0.0.1
+            ("evil.example:8080", None, False),
+            ("evil.example:8080", "http://evil.example:8080", False),
+            ("127.0.0.1.evil.example", None, False),
+            ("[bad", None, False),
+            ("localhost", "http://[bad", False),
+            ("", None, False),
+        ],
+    )
+    def test_refusal(self, host: str, origin: str | None, allowed: bool) -> None:
+        assert (refusal(host, origin, ["evals.example"]) is None) is allowed
+
+    def test_other_site_cannot_read_or_write(self, client: TestClient) -> None:
+        evil = {"origin": "https://evil.example"}
+        response = client.get("/api/teams", headers=evil)
+        assert response.status_code == 403
+        assert "access-control-allow-origin" not in response.headers
+        # Sent as plain text, a browser does not ask before it writes.
+        plain = {**evil, "content-type": "text/plain"}
+        assert client.post("/api/teams", content='{"name": "x"}', headers=plain).status_code == 403
+        assert client.get("/api/teams").json() == []
 
 
 class TestHealthEndpoint:

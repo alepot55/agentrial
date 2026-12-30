@@ -11,7 +11,7 @@ from agentrial.types import (
     TrajectoryStep,
 )
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 __all__ = [
     "AgentInput",

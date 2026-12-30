@@ -1091,8 +1091,14 @@ def monitor_cmd(
 @click.option(
     "--data-dir", type=click.Path(), help="Data directory for persistence"
 )
-def dashboard_cmd(port: int, host: str, data_dir: str | None) -> None:
-    """Launch the cloud dashboard web server."""
+@click.option(
+    "--allowed-host", "allowed_hosts", multiple=True,
+    help="Name the dashboard answers to, besides localhost and IP addresses. Repeatable",
+)
+def dashboard_cmd(
+    port: int, host: str, data_dir: str | None, allowed_hosts: tuple[str, ...]
+) -> None:
+    """Launch the dashboard web server. It has no login."""
     try:
         import uvicorn
     except ImportError:
@@ -1104,7 +1110,12 @@ def dashboard_cmd(port: int, host: str, data_dir: str | None) -> None:
 
     from agentrial.dashboard.app import create_app
 
-    app = create_app(data_dir=data_dir)
+    app = create_app(data_dir=data_dir, allowed_hosts=(host, *allowed_hosts))
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        console.print(
+            "[yellow]The dashboard has no login: who can reach this address can read "
+            "and change its data.[/yellow]"
+        )
     console.print(f"[bold]Starting dashboard at http://{host}:{port}[/bold]")
     uvicorn.run(app, host=host, port=port)
 
