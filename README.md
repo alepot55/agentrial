@@ -1,6 +1,6 @@
 # agentrial
 
-agentrial runs each test of an AI agent many times and reports the pass rate with its 95 percent confidence interval. It also takes two runs you already have, from Inspect, promptfoo, Harbor or pytest, and [says if a drop is real or noise](#compare-two-runs-of-another-tool). And it says [if a skill helps](#does-your-skill-help), from the benchmark of Anthropic's skill-creator.
+agentrial runs each test of an AI agent many times and reports the pass rate with its 95 percent confidence interval. It also takes two runs you already have, from Inspect, promptfoo, Harbor or pytest, and [says if a drop is real or noise](#compare-two-runs-of-another-tool). While you test a change, it says after each run [if you can stop](#test-a-change-run-by-run). And it says [if a skill helps](#does-your-skill-help), from the benchmark of Anthropic's skill-creator.
 
 <p><picture>
   <source media="(min-width: 1100px) and (prefers-color-scheme: dark)" srcset=".github/readme/cases-wide-dark.svg">
@@ -220,7 +220,7 @@ This is a promptfoo export of two tests, each repeated 20 times. The exit code i
 | Harbor, which runs Terminal-Bench | `result.json` of the job |
 | pytest, and what runs on it | `pytest --junitxml=run.xml`, with `--count 5` if pytest-repeat is there |
 | agentrial | `agentrial run -o run.json` |
-| anything else | a CSV with the columns `case` and `passed`, one row per trial |
+| anything else | a CSV with the columns `case` and `passed`, one row per trial, and `group` if you like |
 
 Why a fixed limit is not enough: take one agent, run it twice on the 89 tasks of Terminal-Bench 2.0 and change nothing. One time in three the second score is at least 2 points lower, one in ten at least 5. This comes from the public trials of 67 systems on its leaderboard. On the same pairs `agentrial compare` calls the second run worse about 1 time in 100. [How it was measured](examples/noise_floor).
 
@@ -237,6 +237,55 @@ Single tests are checked too, with Fisher's exact test and the Benjamini-Hochber
 In 1,500 simulated pairs of runs with no difference, 7 tests of 20 trials each, it called the new one worse in 1.9 percent. With every pass rate 10 points lower it found the drop in half of them.
 
 The result is about these tests. It does not say how the agent does on others.
+
+</details>
+
+## Test a change, run by run
+
+You changed a prompt, a tool or the model. Run the benchmark again, and after each run ask what to do:
+
+```bash
+agentrial gate new-*.csv -b old.csv --budget 10
+```
+
+```
+114 test cases, 1,140 trials before and 228 now, in 2 of at most 10 runs
+
+Worse, seen at run 2: all the cases 54.6% to 44.7% (-9.9 points)
+```
+
+These are real runs: Qwen-3-32B on tau-bench 2.0, after one rule was taken out of its instructions. There are three answers:
+
+| Exit code | Answer |
+| --- | --- |
+| 1 | worse: something dropped beyond chance |
+| 0 | no sign of a drop: you can stop, from half of the budget on |
+| 3 | not clear yet: run it again |
+
+2 is for files that cannot be compared. `old.csv` has all the runs of the unchanged agent, ten if you can: you make them once. Each file of the change is one run, from any tool of the table above.
+
+It looks at all the test cases together and at each group of them, because a drop in one kind of task can hide behind a flat total. The group is the `group` column of a CSV, the suite of an agentrial report, or what `--group-by '^[^/]+'` finds in the names.
+
+It was measured on the [28,500 public conversations](examples/change_gate) of a study of December 2026, next to the gate that the study proposes. On the model that was not used to choose the settings:
+
+| The change | Blocked by the study's gate | Blocked by agentrial |
+| --- | --- | --- |
+| does nothing | 4.8%, after 9.7 runs | 4.2%, after 5.9 runs |
+| 10 points lost in one group of 30 cases | 50% | 61% |
+| 10 points lost in one group of 24 | 47% | 59% |
+| 20 points lost in one group of 8 | 38% | 45% |
+
+A large drop takes it a little longer: 3.0 runs in place of 2.5 for 20 points in the group of 30.
+
+<details>
+<summary>How it decides</summary>
+<br>
+
+If the change does nothing, the passes of a test case could have come in any order over its trials, old and new. So the trials of each case are shuffled 10,000 times, and the largest drop over all the groups is compared with those of the shuffles. Cases that almost always pass weigh more, because there a failure says more.
+
+Looking after each run would raise the false alarms. The runs share one error level of 5 percent (`--alpha`), and each may use a part of it that grows with the runs done. So choose `--budget` before the first run and keep it.
+
+"No sign of a drop" is not a proof that there is none. A drop of 10 points in a group of 8 cases is seen about 1 time in 5. The trials of different cases are taken as independent: if a service is down for a whole run, leave that run out.
 
 </details>
 
@@ -330,15 +379,15 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-The repository is also an action, `alepot55/agentrial@v0.4.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
+The repository is also an action, `alepot55/agentrial@v0.5.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
 
 </details>
 
 ## Limits
 
 - **Cost is often 0.** Of the adapters above only LangGraph reported it, and only with Anthropic models. Where it is 0, `max_cost` never fails.
-- **Trials run one at a time**, and `-o` keeps only the last suite when there are several.
-- **Version 0.4.0 is an alpha.**
+- **Trials run one at a time** unless you ask for more with `-j`. They are then threads of one process, so the agent must not keep anything from a trial to the next.
+- **Version 0.5.0 is an alpha.**
 
 ## Reference
 
@@ -353,6 +402,7 @@ The repository is also an action, `alepot55/agentrial@v0.4.0`, which posts the t
 | `snapshot update`, `snapshot check` | Saves a baseline, or compares with it. `check` exits with 2 if there is no baseline |
 | `skill workspace/` | Says if a skill helps, from the results of skill-creator or agent-skills-eval. Options: `--strict`, `--json`, `--baseline` for a benchmark with both `without_skill` and `old_skill`, `--alpha` |
 | `compare new.json -b old.json` | Tells a regression from noise, on the results of agentrial or of another tool. Options: `--scorer` for Inspect, `--pass-score` for Inspect and Harbor, `--alpha` |
+| `gate new-*.json -b old.json --budget 10` | After each run of a change, says if it made something worse, if you can stop, or to run it again. Options: `--group-by`, `--json`, `--alpha`, and those of `compare` |
 | `baseline results.json` | Copies a report to `baseline.json` |
 | `ars results.json` | One score from 0 to 100: pass rate 40, consistency between tests 20, and 10 each for cost, latency, steps and recovery. Recovery counts the tests with both passes and failures, so a run with no failure gets at most 90 |
 | `pareto --models a,b` | Runs the first suite once per name and shows which ones no other beats on both cost and pass rate. Your agent must read the name from `input.context["model"]` |
@@ -367,10 +417,11 @@ The repository is also an action, `alepot55/agentrial@v0.4.0`, which posts the t
 | Option of `run` | What it does |
 | --- | --- |
 | `-n`, `--trials` | Trials per test |
+| `-j`, `--parallel` | Trials of a test that run at once. With `--until-sure` the verdict is read after each batch of them |
 | `-t`, `--threshold` | Lowest pass rate that succeeds. Without it, the one in the suite file, then in `agentrial.yml`, then 0.85 |
 | `--strict` | Fails when a test is unsure |
 | `--until-sure` | Stops each test once its verdict is sure. `-n` is then the limit |
-| `-o`, `--output` | Saves a JSON report, with every trial and its steps, and bootstrap intervals for cost and latency |
+| `-o`, `--output` | Saves a JSON report of all the suites, with every trial and its steps, and bootstrap intervals for cost and latency |
 | `-c`, `--config` | Reads another file in place of `agentrial.yml` |
 | `--flamegraph`, `--html f.html` | Shows the pass rate at each step, in the terminal or in a page |
 | `--judge` | Scores the last output of each test from 1 to 5. With `agentrial[judge]` and an OpenAI key the judge is `gpt-4o-mini`, without the package it is a rule on length and error words. It does not change the exit code |
@@ -420,7 +471,7 @@ pytest
 ruff check agentrial tests
 ```
 
-This runs 553 tests. Without the dashboard packages it runs 526 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+This runs 576 tests. Without the dashboard packages it runs 549 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 </details>
 

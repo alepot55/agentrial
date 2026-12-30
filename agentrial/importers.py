@@ -2,7 +2,7 @@
 
 Supported: agentrial reports, Inspect logs, promptfoo exports, the results of
 a Harbor job (the runner of Terminal-Bench), JUnit XML (as pytest writes it)
-and CSV files with a ``case`` and a ``passed`` column.
+and CSV files with a ``case`` and a ``passed`` column, and ``group`` if they like.
 """
 
 from __future__ import annotations
@@ -37,6 +37,8 @@ class RunCounts:
         errors: Trials that ended in an error of the tool and have no verdict.
         partial: Scores that were neither 0 nor 1.
         source: The tool that wrote the file.
+        groups: The group of a case: the ``group`` column of a CSV, or the suite
+            when an agentrial report has several.
     """
 
     passes: Counter[str] = field(default_factory=Counter)
@@ -44,6 +46,7 @@ class RunCounts:
     errors: int = 0
     partial: int = 0
     source: str = ""
+    groups: dict[str, str] = field(default_factory=dict)
 
     def add(self, case: str, passed: bool) -> None:
         """Count one trial."""
@@ -57,6 +60,7 @@ class RunCounts:
         self.errors += other.errors
         self.partial += other.partial
         self.source = self.source or other.source
+        self.groups.update(other.groups)
 
 
 def load_counts(
@@ -118,8 +122,11 @@ def _load_file(path: Path, scorer: str | None, pass_score: float) -> RunCounts:
 def _from_agentrial(results: list[dict[str, Any]]) -> RunCounts:
     counts = RunCounts(source="agentrial")
     for result in results:
+        name = result["test_case"]["name"]
         for trial in result["trials"]:
-            counts.add(result["test_case"]["name"], trial["passed"])
+            counts.add(name, trial["passed"])
+        if "suite" in result:
+            counts.groups[name] = result["suite"]
     return counts
 
 
@@ -271,4 +278,6 @@ def _from_csv(rows: csv.DictReader[str], path: Path) -> RunCounts:
         if word not in _TRUE_WORDS | _FALSE_WORDS:
             raise ResultsError(f"{path}, line {line}: passed is {word!r}, not true or false")
         counts.add(row["case"], word in _TRUE_WORDS)
+        if row.get("group"):
+            counts.groups[row["case"]] = row["group"]
     return counts

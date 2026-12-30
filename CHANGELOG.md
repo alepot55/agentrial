@@ -5,11 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-31
 
 ### Added
+- `agentrial gate` judges a change while its runs come in: it blocks it, lets it go, or asks for one more
+  run. It tests all the cases together and each group of them.
+- `examples/change_gate`: how often it is right, on 28,500 public conversations of tau-bench 2.0.
+- `agentrial run -j 8` runs the trials of a test case at once.
+- CSV files can have a `group` column.
 - The page of `agentrial skill` is online, at https://alepot55.github.io/agentrial/. It tests a skill that
   does nothing on public runs, and draws the difference among all those that luck can give.
+
+### Changed
+- `parallel` in `agentrial.yml` works. It was read and ignored.
+
+### Fixed
+- `agentrial run -o` keeps all the suites. It saved only the last one. With several, the names of the
+  test cases start with their suite.
 
 ## [0.4.0] - 2026-12-30
 
