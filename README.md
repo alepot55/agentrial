@@ -336,7 +336,7 @@ The repository is also an action, `alepot55/agentrial@v0.4.0`, which posts the t
 
 - **Cost is often 0.** Of the adapters above only LangGraph reported it, and only with Anthropic models. Where it is 0, `max_cost` never fails.
 - **Trials run one at a time**, and `-o` keeps only the last suite when there are several.
-- **Version 0.3.1 is an alpha.**
+- **Version 0.4.0 is an alpha.**
 
 ## Reference
 
