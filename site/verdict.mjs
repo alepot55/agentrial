@@ -37,8 +37,9 @@ function convolve(a, b) {
   return out;
 }
 
-// Exact two-sided p-value, dealing the runs of each case to the two sides in every way
-export function permutationTest(cases) {
+// Deals the runs of each case to the two sides in every way. Returns the exact two-sided
+// p-value, and the share of the deals for each sum of the scores of the second side.
+export function deal(cases) {
   const rounded = cases.map((sides) => sides.map((runs) => runs.map((s) => Math.round(s * 1000))));
   let unit = 0;
   for (const [a, b] of rounded) for (const s of [...a, ...b]) unit = gcd(unit, s - a[0]);
@@ -59,7 +60,33 @@ export function permutationTest(cases) {
   distribution.forEach((share, i) => {
     if (Math.abs(i - expected) >= distance) p += share;
   });
-  return Math.min(1, p);
+  return { p: Math.min(1, p), distribution, seen, expected, unit: unit / 1000 };
+}
+
+export const permutationTest = (cases) => deal(cases).p;
+
+// The deals by the difference they give, in points, in at most `most` columns. Null when the
+// sides have different numbers of runs, because then a sum does not say the difference.
+export function dealsByPoints(cases, most = 41) {
+  const runs = cases[0][0].length;
+  if (cases.some(([a, b]) => a.length !== runs || b.length !== runs)) return null;
+  const { distribution, seen, expected, unit } = deal(cases);
+  const points = (i) => ((i - expected) * unit * 200) / (runs * cases.length);
+  const far = Math.abs(seen - expected) - 1e-6;
+  const used = [...distribution.keys()].filter((i) => distribution[i] > 0);
+  const top = Math.max(...used.map((i) => Math.abs(points(i))));
+  const step = used.length <= most ? null : (2 * top) / (most - 1);
+  const columns = new Map();
+  for (const i of used) {
+    const at = step ? Math.round(points(i) / step) * step : points(i);
+    const key = at.toFixed(6);
+    const column = columns.get(key) ?? { points: at, share: 0, far: 0 };
+    column.share += distribution[i];
+    if (Math.abs(i - expected) >= far) column.far += distribution[i];
+    columns.set(key, column);
+  }
+  const ways = cases.reduce((all, [a, b]) => all * choose(a.length + b.length, b.length), 1);
+  return { columns: [...columns.values()], ways, seen: points(seen) };
 }
 
 function runsNeeded(cases) {
@@ -148,5 +175,6 @@ export function judge({ cases }) {
     tokens: cost(sides, "tokens"),
     seconds: cost(sides, "seconds"),
     runsNeeded: verdict === "unsure" ? runsNeeded(scores) : null,
+    deals: dealsByPoints(scores),
   };
 }

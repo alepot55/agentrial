@@ -1,5 +1,6 @@
 """The page in site/ gives the same verdict as the command."""
 
+import csv
 import json
 import shutil
 import subprocess
@@ -61,3 +62,15 @@ def test_page_agrees_with_the_command(tmp_path: Path) -> None:
         assert page["tokens"]["p"] == pytest.approx(command.tokens.p_value, abs=1e-9)
         assert page["runsNeeded"] == command.runs_needed
     assert len(verdicts) == 3
+
+
+def test_page_draws_from_the_public_runs() -> None:
+    root = Path(__file__).parent.parent
+    with open(root / "examples" / "skill_luck" / "scores.csv", newline="") as f:
+        measured = {
+            (r["model"], r["skills"], r["task"]): [float(r[f"score_{i}"]) for i in (1, 2, 3)]
+            for r in csv.DictReader(f)
+        }
+    pools = json.loads((root / "site" / "runs.json").read_text())
+    drawn = {(p["model"], p["skills"], t): s for p in pools for t, s in p["tasks"].items()}
+    assert drawn == measured

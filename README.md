@@ -178,6 +178,8 @@ The scores in this example are made up. Below these lines it prints the runs of 
 
 Take a skill that does nothing and test it the usual way, 3 cases and 3 runs on each side. One time in five it looks at least 10 points better, on the public trials of SkillsBench. `agentrial skill` calls it helpful less than 1 time in 100. [How it was measured](examples/skill_luck).
 
+[Try it in the browser](https://alepot55.github.io/agentrial/), on a skill that does nothing or on your own `benchmark.json`. Nothing is uploaded.
+
 When it cannot tell, it says how many runs would. Give it the new ones together with the old: `agentrial skill first/ second/`. It also reads the folders of agent-skills-eval. With `--strict` the exit code is 0 only if the skill helps.
 
 To let your coding agent do it, copy [the skill](skills/agentrial/SKILL.md) into its skills folder:
@@ -418,7 +420,7 @@ pytest
 ruff check agentrial tests
 ```
 
-This runs 552 tests. Without the dashboard packages it runs 525 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+This runs 553 tests. Without the dashboard packages it runs 526 and skips the file that tests its API. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 </details>
 

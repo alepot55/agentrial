@@ -1,7 +1,11 @@
 name: Page
 
-# By hand: Actions, Page, Run workflow. It needs Settings, Pages, Source: GitHub Actions
-on: workflow_dispatch
+# It needs Settings, Pages, Source: GitHub Actions
+on:
+  push:
+    branches: [main]
+    paths: ["site/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read

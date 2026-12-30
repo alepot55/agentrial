@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The page of `agentrial skill` is online, at https://alepot55.github.io/agentrial/. It tests a skill that
+  does nothing on public runs, and draws the difference among all those that luck can give.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added
