@@ -379,7 +379,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-The repository is also an action, `alepot55/agentrial@v0.5.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
+The repository is also an action, `alepot55/agentrial@v0.6.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
 
 </details>
 
@@ -387,7 +387,7 @@ The repository is also an action, `alepot55/agentrial@v0.5.0`, which posts the t
 
 - **Cost is often 0.** Of the adapters above only LangGraph reported it, and only with Anthropic models. Where it is 0, `max_cost` never fails.
 - **Trials run one at a time** unless you ask for more with `-j`. They are then threads of one process, so the agent must not keep anything from a trial to the next.
-- **Version 0.5.0 is an alpha.**
+- **Version 0.6.0 is an alpha.**
 
 ## Reference
 
