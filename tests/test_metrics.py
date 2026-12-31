@@ -118,9 +118,7 @@ class TestLatencyPercentiles:
 
     def test_basic_percentiles(self) -> None:
         """Test computing basic percentiles."""
-        trials = [
-            create_trial(True, duration_ms=i * 100) for i in range(1, 11)
-        ]  # 100ms to 1000ms
+        trials = [create_trial(True, duration_ms=i * 100) for i in range(1, 11)]  # 100ms to 1000ms
         percentiles = compute_latency_percentiles(trials)
 
         assert "p50" in percentiles
@@ -129,10 +127,18 @@ class TestLatencyPercentiles:
         assert "p99" in percentiles
         assert percentiles["p50"] == pytest.approx(550.0)
 
+    def test_fractional_percentiles_keep_distinct_keys(self) -> None:
+        trials = [create_trial(True, duration_ms=ms) for ms in (100.0, 1100.0)]
+
+        percentiles = compute_latency_percentiles(trials, [99.0, 99.9])
+
+        assert percentiles == pytest.approx({"p99": 1090.0, "p99.9": 1099.0})
+
     def test_empty_trials(self) -> None:
         """Test percentiles with no trials."""
         percentiles = compute_latency_percentiles([])
         assert percentiles["p50"] == 0.0
+        assert compute_latency_percentiles([], [99.0, 99.9]) == {"p99": 0.0, "p99.9": 0.0}
 
 
 class TestTokenEfficiency:

@@ -84,7 +84,7 @@ def compute_latency_percentiles(
         percentiles: Percentiles to compute (default: [50, 90, 95, 99]).
 
     Returns:
-        Dictionary mapping percentile names to values.
+        Dictionary mapping percentile names (e.g. "p99" and "p99.9") to milliseconds.
     """
     import numpy as np
 
@@ -92,12 +92,10 @@ def compute_latency_percentiles(
         percentiles = [50.0, 90.0, 95.0, 99.0]
 
     latencies = [t.duration_ms for t in trials]
-    if not latencies:
-        return {f"p{int(p)}": 0.0 for p in percentiles}
-
     result = {}
     for p in percentiles:
-        result[f"p{int(p)}"] = float(np.percentile(latencies, p))
+        label = int(p) if float(p).is_integer() else p
+        result[f"p{label}"] = float(np.percentile(latencies, p)) if latencies else 0.0
 
     return result
 
