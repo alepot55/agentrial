@@ -380,6 +380,11 @@ def run(
     help="Lowest numeric score that counts as a pass, for Inspect and Harbor",
 )
 @click.option(
+    "--errors-fail",
+    is_flag=True,
+    help="Count trials that ended in an error as failed, for Inspect and promptfoo",
+)
+@click.option(
     "--alpha",
     type=click.FloatRange(0, 1, min_open=True, max_open=True),
     default=0.05,
@@ -391,6 +396,7 @@ def compare(
     baseline_paths: tuple[str, ...],
     scorer: str | None,
     pass_score: float,
+    errors_fail: bool,
     alpha: float,
 ) -> None:
     """Tell a regression from noise, given the results of two runs.
@@ -413,8 +419,8 @@ def compare(
     from agentrial.reporters.comparison_report import print_run_comparison
 
     try:
-        new = load_counts(current_paths, scorer, pass_score)
-        old = load_counts(baseline_paths, scorer, pass_score)
+        new = load_counts(current_paths, scorer, pass_score, errors_fail=errors_fail)
+        old = load_counts(baseline_paths, scorer, pass_score, errors_fail=errors_fail)
         comparison = compare_runs(new, old, alpha)
     except (ValueError, KeyError, TypeError) as e:
         # KeyError and TypeError: the right format, with a part missing
@@ -446,6 +452,10 @@ def compare(
     "--group-by",
     help="Regular expression that finds the group in the name of a case, such as '^[^/]+'",
 )
+@click.option(
+    "--group-field",
+    help="Field of the metadata that names the group of a case, for Inspect and promptfoo",
+)
 @click.option("--json", "as_json", is_flag=True, help="Print the decision as JSON")
 @click.option("--scorer", help="Scorer to read, for Inspect logs with more than one")
 @click.option(
@@ -454,6 +464,11 @@ def compare(
     default=1.0,
     show_default=True,
     help="Lowest numeric score that counts as a pass, for Inspect and Harbor",
+)
+@click.option(
+    "--errors-fail",
+    is_flag=True,
+    help="Count trials that ended in an error as failed, for Inspect and promptfoo",
 )
 @click.option(
     "--alpha",
@@ -467,9 +482,11 @@ def gate_cmd(
     baseline_paths: tuple[str, ...],
     budget: int,
     group_by: str | None,
+    group_field: str | None,
     as_json: bool,
     scorer: str | None,
     pass_score: float,
+    errors_fail: bool,
     alpha: float,
 ) -> None:
     """Block a change, let it go, or ask for one more run.
@@ -487,15 +504,24 @@ def gate_cmd(
         agentrial gate new-*.json -b old.json --budget 10
 
         agentrial gate new-*.csv -b old.csv --budget 10 --group-by '^[^/]+'
+
+        agentrial gate new/*.eval -b old.eval --budget 10 --group-field kind
     """
     from agentrial.gate import Decision, gate
     from agentrial.importers import load_counts
     from agentrial.reporters.gate_report import gate_report_json, print_gate
 
     try:
+        if group_by and group_field:
+            raise ValueError("choose one of --group-by and --group-field")
         pattern = re.compile(group_by) if group_by else None
-        baseline = load_counts(baseline_paths, scorer, pass_score)
-        runs = [load_counts([p], scorer, pass_score) for p in _in_order(run_paths)]
+        baseline = load_counts(baseline_paths, scorer, pass_score, group_field, errors_fail)
+        if group_field and not baseline.groups:
+            raise ValueError(f"no test case of the baseline has {group_field!r} in its metadata")
+        runs = [
+            load_counts([p], scorer, pass_score, group_field, errors_fail)
+            for p in _in_order(run_paths)
+        ]
 
         def group_of(case: str) -> str | None:
             if pattern is None:

@@ -31,6 +31,14 @@ def print_gate(result: GateResult, console: Console) -> None:
         console.print(
             f"[yellow]Left out: {len(result.left_out)} cases that some file does not have[/yellow]"
         )
+    if result.errors_before or result.errors_now:
+        console.print(
+            f"[yellow]Trials that ended in an error: {result.errors_before} before and "
+            f"{result.errors_now} now. They are left out, unless --errors-fail is given[/yellow]",
+            soft_wrap=True,
+        )
+    if result.other_task:
+        console.print("[yellow]The logs are of tasks with different names[/yellow]")
 
     if result.decision is Decision.WORSE:
         worse = [g for g in result.groups if g.worse]

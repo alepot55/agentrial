@@ -77,8 +77,9 @@ def _print_left_out(
         )
     if new.errors or old.errors:
         console.print(
-            f"[yellow]Left out: trials that ended in an error, {old.errors} before "
-            f"and {new.errors} now[/yellow]"
+            f"[yellow]Trials that ended in an error: {old.errors} before and "
+            f"{new.errors} now. They are left out, unless --errors-fail is given[/yellow]",
+            soft_wrap=True,
         )
     if new.partial or old.partial:
         console.print(

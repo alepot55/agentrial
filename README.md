@@ -215,7 +215,7 @@ This is a promptfoo export of two tests, each repeated 20 times. The exit code i
 
 | Tool | File |
 | --- | --- |
-| Inspect | the log, `.json` or `.eval`. For `.eval` the `inspect-ai` package has to be installed |
+| [Inspect](examples/inspect_gate) | the log, `.json` or `.eval`. For `.eval` the `inspect-ai` package has to be installed |
 | promptfoo | `promptfoo eval --repeat 5 --no-cache -o run.json` |
 | Harbor, which runs Terminal-Bench | `result.json` of the job |
 | pytest, and what runs on it | `pytest --junitxml=run.xml`, with `--count 5` if pytest-repeat is there |
@@ -264,7 +264,7 @@ These are real runs: Qwen-3-32B on tau-bench 2.0, after one rule was taken out o
 
 2 is for files that cannot be compared. `old.csv` has all the runs of the unchanged agent, ten if you can: you make them once. Each file of the change is one run, from any tool of the table above.
 
-It looks at all the test cases together and at each group of them, because a drop in one kind of task can hide behind a flat total. The group is the `group` column of a CSV, the suite of an agentrial report, or what `--group-by '^[^/]+'` finds in the names.
+It looks at all the test cases together and at each group of them, because a drop in one kind of task can hide behind a flat total. The group is the `group` column of a CSV, the suite of an agentrial report, a field of the metadata with `--group-field` (Inspect and promptfoo), or what `--group-by '^[^/]+'` finds in the names.
 
 It was measured on the [28,500 public conversations](examples/change_gate) of a study of December 2026, next to the gate that the study proposes. On the model that was not used to choose the settings:
 
@@ -379,7 +379,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-The repository is also an action, `alepot55/agentrial@v0.5.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
+The repository is also an action, `alepot55/agentrial@v0.6.0`, which posts the table as a comment on the pull request if the job has `pull-requests: write`. Its inputs are `trials` (10), `threshold` (0.9), `config` (`agentrial.yml`), `test-path` (`tests/`), `python-version` (3.11) and `post-comment` (true).
 
 </details>
 
@@ -387,7 +387,7 @@ The repository is also an action, `alepot55/agentrial@v0.5.0`, which posts the t
 
 - **Cost is often 0.** Of the adapters above only LangGraph reported it, and only with Anthropic models. Where it is 0, `max_cost` never fails.
 - **Trials run one at a time** unless you ask for more with `-j`. They are then threads of one process, so the agent must not keep anything from a trial to the next.
-- **Version 0.5.0 is an alpha.**
+- **Version 0.6.0 is an alpha.**
 
 ## Reference
 
@@ -401,8 +401,8 @@ The repository is also an action, `alepot55/agentrial@v0.5.0`, which posts the t
 | `run [path]` | Runs the file given, or every `test_*.yml` here and in `tests/`. Exits with 1 below the threshold, with 2 if a suite does not load |
 | `snapshot update`, `snapshot check` | Saves a baseline, or compares with it. `check` exits with 2 if there is no baseline |
 | `skill workspace/` | Says if a skill helps, from the results of skill-creator or agent-skills-eval. Options: `--strict`, `--json`, `--baseline` for a benchmark with both `without_skill` and `old_skill`, `--alpha` |
-| `compare new.json -b old.json` | Tells a regression from noise, on the results of agentrial or of another tool. Options: `--scorer` for Inspect, `--pass-score` for Inspect and Harbor, `--alpha` |
-| `gate new-*.json -b old.json --budget 10` | After each run of a change, says if it made something worse, if you can stop, or to run it again. Options: `--group-by`, `--json`, `--alpha`, and those of `compare` |
+| `compare new.json -b old.json` | Tells a regression from noise, on the results of agentrial or of another tool. Options: `--scorer` for Inspect, `--pass-score` for Inspect and Harbor, `--errors-fail` for Inspect and promptfoo, `--alpha` |
+| `gate new-*.json -b old.json --budget 10` | After each run of a change, says if it made something worse, if you can stop, or to run it again. Options: `--group-by`, `--group-field`, `--json`, and those of `compare` |
 | `baseline results.json` | Copies a report to `baseline.json` |
 | `ars results.json` | One score from 0 to 100: pass rate 40, consistency between tests 20, and 10 each for cost, latency, steps and recovery. Recovery counts the tests with both passes and failures, so a run with no failure gets at most 90 |
 | `pareto --models a,b` | Runs the first suite once per name and shows which ones no other beats on both cost and pass rate. Your agent must read the name from `input.context["model"]` |

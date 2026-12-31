@@ -84,6 +84,9 @@ class GateResult:
         trials_before: Trials of the unchanged agent.
         trials_now: Trials of the changed one, in the runs read.
         left_out: Cases that some file does not have.
+        errors_before: Trials of the unchanged agent that ended in an error.
+        errors_now: The same for the changed one, in the runs read.
+        other_task: Whether the logs are of tasks with different names.
     """
 
     decision: Decision
@@ -95,6 +98,9 @@ class GateResult:
     trials_before: int
     trials_now: int
     left_out: list[str]
+    errors_before: int = 0
+    errors_now: int = 0
+    other_task: bool = False
 
 
 def gate(
@@ -159,6 +165,9 @@ def gate(
         trials_before=int(trials[0].sum()),
         trials_now=int(trials[1 : look.runs + 1].sum()),
         left_out=sorted(everything - set(cases)),
+        errors_before=baseline.errors,
+        errors_now=sum(f.errors for f in runs[: look.runs]),
+        other_task=any(f.tasks and f.tasks != baseline.tasks for f in runs[: look.runs]),
     )
 
 
