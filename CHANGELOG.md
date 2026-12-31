@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-31
 
 ### Added
 - `agentrial gate --group-field kind` takes the group of a case from its metadata, in Inspect logs and
@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--errors-fail` counts the trials that ended in an error as failed, in `gate` and `compare`. Without it
   they are left out, as before.
 - `gate` says how many trials ended in an error, and if the Inspect logs are of tasks with different names.
+- `examples/inspect_gate`: a guide for Inspect, with what the gate said of 60 real runs of a model on BFCL.
 
 ### Changed
 - `.eval` logs are read from their summaries, without loading the transcripts.

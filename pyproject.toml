@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentrial"
-version = "0.5.0"
+version = "0.6.0"
 description = "Tells a real change from luck in the results of AI agents and skills. Reads skill-creator, Inspect, promptfoo, Harbor and pytest, or runs each test many times."
 dynamic = ["readme"]
 license = "MIT"
