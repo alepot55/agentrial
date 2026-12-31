@@ -107,6 +107,21 @@ class TestCompareRuns:
         assert not comparison.regression
 
 
+def inspect_log(path: Path, *samples: tuple[str, object], **metadata: object) -> Path:
+    """An Inspect log with one score for each sample."""
+    return write(
+        path,
+        {
+            "eval": {"task": "shop"},
+            "plan": {},
+            "samples": [
+                {"id": name, "scores": {"match": {"value": value}}, "metadata": metadata}
+                for name, value in samples
+            ],
+        },
+    )
+
+
 class TestImporters:
     def test_inspect_json(self, tmp_path: Path) -> None:
         def sample(name: object, value: object, **more: object) -> dict[str, object]:
@@ -141,6 +156,52 @@ class TestImporters:
         with pytest.raises(ResultsError, match="judge, match"):
             load_counts([path])
         assert load_counts([path], scorer="judge").passes["a"] == 0
+
+    @pytest.mark.parametrize(
+        ("value", "passes"), [("yes", 1), ("False", 0), ("1.0", 1), (True, 1), ("N", 0)]
+    )
+    def test_inspect_scores_read_as_inspect_does(
+        self, tmp_path: Path, value: object, passes: int
+    ) -> None:
+        run = load_counts([inspect_log(tmp_path / "log.json", ("a", value))])
+        assert (run.passes["a"], run.trials["a"], run.partial) == (passes, 1, 0)
+
+    @pytest.mark.parametrize("value", [float("nan"), None])
+    def test_unscored_inspect_sample_is_not_a_failure(self, tmp_path: Path, value: object) -> None:
+        run = load_counts([inspect_log(tmp_path / "log.json", ("a", "C"), ("a", value))])
+        assert (run.passes["a"], run.trials["a"], run.errors) == (1, 1, 1)
+
+    def test_group_from_the_metadata(self, tmp_path: Path) -> None:
+        path = inspect_log(tmp_path / "log.json", ("a", "C"), ("b", "I"), kind="refund")
+        assert load_counts([path], group_field="kind").groups == {"a": "refund", "b": "refund"}
+        assert load_counts([path], group_field="other").groups == {}
+        assert load_counts([path]).groups == {}
+
+    def test_eval_archive_gives_the_same_as_its_json(self, tmp_path: Path) -> None:
+        log = pytest.importorskip("inspect_ai.log")
+        source = inspect_log(
+            tmp_path / "log.json", ("a", "C"), ("a", "I"), ("b", float("nan")), kind="refund"
+        )
+        data = json.loads(source.read_text())
+        data["version"] = 2
+        data["status"] = "success"
+        data["eval"] |= {
+            "created": "2026-12-31T00:00:00+00:00",
+            "dataset": {},
+            "model": "m",
+            "config": {},
+        }
+        for epoch, sample in enumerate(data["samples"], 1):
+            sample |= {"epoch": epoch, "input": "?", "target": "!"}
+        whole = log.EvalLog.model_validate(data)
+        for name in ("run.eval", "run.json"):
+            log.write_eval_log(whole, str(tmp_path / name))
+        one, two = (
+            load_counts([tmp_path / name], group_field="kind") for name in ("run.eval", "run.json")
+        )
+        assert one == two
+        assert one.trials == {"a": 2}
+        assert (one.errors, one.tasks, one.groups) == (1, {"shop"}, {"a": "refund", "b": "refund"})
 
     def test_promptfoo_groups_repetitions(self, tmp_path: Path) -> None:
         def result(index: int, success: bool, reason: int = 0) -> dict[str, object]:

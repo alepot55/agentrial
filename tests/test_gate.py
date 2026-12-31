@@ -163,6 +163,37 @@ class TestCommand:
         assert [g["name"] for g in data["groups"]] == [None, "cancel", "refund"]
         assert data["decision"] == "worse"
 
+    def test_inspect_logs_by_metadata_with_errors_counted(self, tmp_path):
+        def log(name, task, *samples):
+            path = tmp_path / name
+            data = [
+                {
+                    "id": f"{kind}-{i}",
+                    "metadata": {"kind": kind},
+                    "scores": {"match": {"value": value}},
+                    "error": error,
+                }
+                for kind, value, error in samples
+                for i in range(10)
+            ]
+            path.write_text(json.dumps({"eval": {"task": task}, "plan": {}, "samples": data}))
+            return str(path)
+
+        good = [("cancel", "C", None), ("refund", "C", None)]
+        old = log("old.json", "shop", *good * 5)
+        bad = log("bad.json", "shop2", *good, ("cancel", "I", None), ("refund", "C", "timeout"))
+        args = (bad, "-b", old, "--budget", "3", "--group-field")
+        output = self.call(*args, "kind").output
+        assert "cancel 100.0% to 50.0%" in output
+        assert "ended in an error: 0 before and 10 now" in output
+        assert "tasks with different names" in output
+        data = json.loads(self.call(*args, "kind", "--json").output)
+        assert (data["errors_before"], data["errors_now"], data["other_task"]) == (0, 10, True)
+        failed = json.loads(self.call(*args, "kind", "--json", "--errors-fail").output)
+        assert [g["now"] for g in failed["groups"]] == [0.5, 0.5, 0.5]
+        assert self.call(*args, "colour").exit_code == 2
+        assert self.call(*args, "kind", "--group-by", "^c").exit_code == 2
+
     def test_order_of_the_runs(self):
         assert _in_order(("r-1.csv", "r-10.csv", "r-2.csv")) == ["r-1.csv", "r-2.csv", "r-10.csv"]
         assert _in_order(("b.csv", "a.csv")) == ["b.csv", "a.csv"]
